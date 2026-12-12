@@ -8,7 +8,7 @@ module MjmlRb
       validation_level: "soft", file_path: ".", actual_path: ".",
       minify_options: {}, sanitize_styles: false,
       template_syntax: [{prefix: "{{", suffix: "}}"}, {prefix: "[[", suffix: "]]"}],
-      allow_mixed_syntax: false, use_mjml_config_options: false
+      allow_mixed_syntax: false, use_mjml_config_options: false, load_mjml_packages: false
     }.freeze
     KEYS = (DEFAULTS.keys + %i[lang dir fonts include_path mjml_config_path juice_options juice_preserve_tags]).freeze
 
@@ -36,7 +36,7 @@ module MjmlRb
       if result.key?(:validation_level) && !%w[soft strict skip].include?(result[:validation_level].to_s)
         raise ArgumentError, "Invalid validation_level: #{result[:validation_level].inspect}"
       end
-      %i[beautify minify keep_comments ignore_includes printer_support sanitize_styles allow_mixed_syntax use_mjml_config_options].each do |name|
+      %i[beautify minify keep_comments ignore_includes printer_support sanitize_styles allow_mixed_syntax use_mjml_config_options load_mjml_packages].each do |name|
         next unless result.key?(name)
         raise ArgumentError, "#{name} must be true or false" unless [true, false].include?(result[name])
       end

@@ -38,9 +38,7 @@ module MjmlRb
 
     def effective_options(options)
       explicit = Options.merge(@options, Options.normalize(options))
-      config = ConfigFile.load(explicit[:mjml_config_path] || Dir.pwd)
-      configured = explicit[:use_mjml_config_options] ? config.fetch(:options, {}) : {}
-      Options.merge(DEFAULT_OPTIONS, Options.merge(configured, explicit))
+      Options.merge(DEFAULT_OPTIONS, ConfigFile.resolve(explicit))
     end
 
     def do_compile(mjml, merged)

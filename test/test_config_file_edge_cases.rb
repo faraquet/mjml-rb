@@ -90,7 +90,7 @@ class ConfigFileEdgeCasesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       write_mjmlrc(dir, { "packages" => ["./does_not_exist.rb"] })
       assert_raises(MjmlRb::ConfigFile::ConfigError) do
-        MjmlRb::ConfigFile.load(dir)
+        MjmlRb::ConfigFile.load(dir, load_packages: true)
       end
     end
   end

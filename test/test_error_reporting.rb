@@ -233,7 +233,9 @@ class ErrorReportingTest < Minitest::Test
       cli = MjmlRb::CLI.new(stdout: stdout, stderr: stderr)
 
       Dir.chdir(dir) do
-        exit_code = cli.run([input, "-s"])
+        assert_equal 0, cli.run([input, "-s"])
+        assert_empty stderr.string
+        exit_code = cli.run([input, "-s", "--config.useMjmlConfigOptions"])
         assert_equal 1, exit_code
         assert_includes stderr.string, ".mjmlrc"
       end

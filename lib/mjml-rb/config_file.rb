@@ -15,7 +15,18 @@ module MjmlRb
       end
     end
 
-    def self.load(location = Dir.pwd)
+    # Only caller-supplied flags can opt into project settings or code.
+    # Consume them here so a CLI batch never reloads config for each file.
+    def self.resolve(explicit)
+      options = explicit[:use_mjml_config_options]
+      packages = explicit[:load_mjml_packages]
+      return explicit unless options || packages
+
+      config = load(explicit[:mjml_config_path] || Dir.pwd, read_options: options, load_packages: packages)
+      Options.merge(config.fetch(:options, {}), explicit).except(:use_mjml_config_options, :load_mjml_packages)
+    end
+
+    def self.load(location = Dir.pwd, read_options: true, load_packages: false)
       path = if File.directory?(location)
                NAMES.map { |name| File.join(location, name) }.find { |candidate| File.file?(candidate) }
              else
@@ -29,18 +40,19 @@ module MjmlRb
       raw = JSON.parse(File.read(path))
       raise ArgumentError, "Configuration root must be an object" unless raw.is_a?(Hash)
       config = {}
-      if raw.key?("options") && !raw["options"].is_a?(Hash)
-        raise ArgumentError, "Configuration options must be an object"
+      if read_options && raw.key?("options")
+        raise ArgumentError, "Configuration options must be an object" unless raw["options"].is_a?(Hash)
+
+        config[:options] = Options.normalize(raw["options"]).except(:load_mjml_packages, :use_mjml_config_options)
       end
-      config[:options] = Options.normalize(raw["options"]) if raw["options"]
-      if raw["packages"].is_a?(Array)
-        raw["packages"].each do |package|
-          unless package.is_a?(String) && package.end_with?(".rb")
-            raise ArgumentError, "JavaScript component packages are unsupported; use a Ruby .rb component file"
-          end
-          require File.expand_path(package, File.dirname(path))
+      if load_packages == true && raw.key?("packages")
+        packages = raw["packages"]
+        unless packages.is_a?(Array) && packages.all? { |name| name.is_a?(String) && name.end_with?(".rb") }
+          raise ArgumentError, "Configuration packages must be an array of Ruby .rb component files"
         end
-        config[:packages_loaded] = raw["packages"]
+
+        packages.each { |package| require File.expand_path(package, File.dirname(path)) }
+        config[:packages_loaded] = packages
       end
       config
     rescue JSON::ParserError => e

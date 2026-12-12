@@ -25,10 +25,8 @@ module MjmlRb
       parser.parse!(argv)
       options[:positional] = argv
 
-      explicit = Options.normalize(options[:config])
-      rc_config = ConfigFile.load(explicit[:mjml_config_path] || Dir.pwd)
-      configured = explicit[:use_mjml_config_options] ? rc_config.fetch(:options, {}) : {}
-      config = Options.merge({beautify: true}, Options.merge(configured, explicit))
+      resolved = ConfigFile.resolve(Options.normalize(options[:config]))
+      config = Options.merge({beautify: true}, resolved)
       input_mode, input_values = resolve_input(options)
       output_mode = resolve_output(options)
 
