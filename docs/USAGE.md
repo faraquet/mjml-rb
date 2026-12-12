@@ -245,6 +245,11 @@ mjml -w email.mjml -o email.html
 initially and polls root files plus enabled recursive include dependencies.
 `--filePath PATH` provides a base directory for stdin includes.
 
+You can combine `--read` with positional filenames. The CLI processes each
+matched path once. For reading, validation and watch startup, every filename
+or glob must match at least one file. The CLI lists any unmatched inputs and
+exits with status 1 before writing output or starting the watcher.
+
 When writing to a directory, the CLI uses each input's basename and replaces
 `.mjml` with `.html`. For example, `en/email.mjml` and `fr/email.mjml` would both
 produce `email.html`. Compile them into separate directories or give them

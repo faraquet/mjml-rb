@@ -79,6 +79,24 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_read_flag_and_positional_inputs_are_both_processed
+    with_tempfile("<mjml>") do |broken, dir|
+      valid = File.join(dir, "valid.mjml")
+      File.write(valid, MINIMAL_MJML)
+
+      assert_equal 2, @cli.run(["-r", broken, valid])
+      assert_includes @stderr.string, broken
+      assert_includes @stdout.string, "Hello"
+    end
+  end
+
+  def test_overlapping_inputs_compile_each_file_once
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      assert_equal 0, @cli.run(["-r", path, File.join(dir, "*.mjml")])
+      assert_equal 1, @stdout.string.scan("Hello").size
+    end
+  end
+
   def test_read_file_to_output_file
     with_tempfile(MINIMAL_MJML) do |path, dir|
       output_path = File.join(dir, "output.html")
@@ -460,6 +478,38 @@ class CLITest < Minitest::Test
   def test_nonexistent_file_returns_error
     exit_code = @cli.run(["-r", "/nonexistent/path/file.mjml", "-s"])
     assert_equal 1, exit_code
+  end
+
+  def test_validate_reports_all_missing_files_even_when_an_input_exists
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      missing = %w[first.mjml second.mjml].map { |name| File.join(dir, name) }
+
+      assert_equal 1, @cli.run(["-v", [path, *missing].join(",")])
+      missing.each { |file| assert_includes @stderr.string, file }
+      assert_empty @stdout.string
+    end
+  end
+
+  def test_unmatched_glob_stops_read_and_watch_before_writing
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      pattern = File.join(dir, "missing-*.mjml")
+      %w[-r -w].each do |flag|
+        stderr = StringIO.new
+        cli = MjmlRb::CLI.new(stdout: @stdout, stderr: stderr)
+        status = Timeout.timeout(5) { cli.run([flag, "#{path},#{pattern}", "-o", dir]) }
+
+        assert_equal 1, status
+        assert_includes stderr.string, pattern
+        refute File.exist?(File.join(dir, "test.html"))
+      end
+    end
+  end
+
+  def test_empty_entry_in_a_file_list_is_a_cli_error
+    with_tempfile(MINIMAL_MJML) do |path, _dir|
+      assert_equal 1, @cli.run(["-v", "#{path},,#{path}"])
+      assert_includes @stderr.string, "Empty input path"
+    end
   end
 
   def test_too_many_input_args
