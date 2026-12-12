@@ -1,6 +1,6 @@
 # Migrating to MJML v5
 
-`mjml-rb` 0.6.3 targets **MJML 5.4.1**. The 0.5.x line retains v4 behavior.
+`mjml-rb` 0.7.0 targets **MJML 5.4.1**. The 0.5.x line retains v4 behavior.
 There is no v4/v5 runtime switch. The library remains synchronous and requires
 no Node.js packages at runtime.
 
@@ -97,6 +97,11 @@ Boolean options require Ruby booleans. JSON `.mjmlconfig` is preferred;
 `use_mjml_config_options: true` (CLI `--config.useMjmlConfigOptions`). Explicit
 constructor/call/CLI options win. `minify_options` merges by key.
 
+Starting with 0.7.0, loading Ruby files from the project's `packages` list
+requires a separate opt-in. Enable `load_mjml_packages: true` or
+`--config.loadMjmlPackages` only for trusted projects. Applications that
+register components directly can keep using `MjmlRb.register_component`.
+
 `Compiler#validate` and CLI `--validate` parse and validate without rendering.
 Valid CLI validation emits no HTML and does not write output files.
 `Result#dependencies` exposes enabled include dependencies without changing the
@@ -107,6 +112,7 @@ by parsing and validation, and later registrations are visible to existing
 compilers. Registering a different class for an existing tag raises an error.
 
 Non-empty `juice_options` and `juice_preserve_tags` are explicitly unsupported.
-JavaScript `.mjmlconfig.js` and component packages, browser bundles, Node version
-policy and removed `mjml-migrate` tooling are outside this Ruby port's scope.
+JavaScript configuration files and JavaScript component packages, browser
+bundles, Node version policy and removed `mjml-migrate` tooling are outside
+this Ruby port's scope.
 See [the compatibility audit](PARITY_AUDIT.md) for other known differences.

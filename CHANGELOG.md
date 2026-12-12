@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 — 2026-12-12
+
+- Make loading project settings and Ruby component files separate opt-ins.
+  Enable `load_mjml_packages: true` for trusted projects that list Ruby files.
+- Preserve component styles when inlining CSS and handle quoted font names,
+  table links, inline spacing and CSS fallback declarations correctly.
+- Validate CSS units and colors more closely against MJML 5.4.1.
+- Recognize partials with leading comments, track include symlinks in watch
+  mode and retry blocked outputs after the next edit.
+- Speed up formatting of large messages and accept nested CSS blocks when
+  checking template delimiters.
+- Scope source metadata to MJML nodes and exercise Rails integration in CI.
+
+See the [release notes and upgrade guidance](docs/releases/v0.7.0.md).
+
 ## 0.6.3 — 2026-12-12
 
 - Ship only the Ruby runtime files, the `mjml` CLI and both license files.
