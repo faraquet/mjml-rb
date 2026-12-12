@@ -13,6 +13,25 @@ class MJMLStyleInlineTest < Minitest::Test
     File.read(File.join(FIXTURES_DIR, "#{name}.html"))
   end
 
+  def test_inline_rules_respect_component_and_raw_styles_unless_important
+    ["", " !important"].each do |priority|
+      result = compile(<<~MJML)
+        <mjml><mj-head><mj-style inline="inline">
+          .offer div, .offer span { color: red#{priority}; text-transform: uppercase }
+        </mj-style></mj-head><mj-body><mj-section><mj-column>
+          <mj-text css-class="offer" color="blue"><span style="color:blue">Price</span></mj-text>
+        </mj-column></mj-section></mj-body></mjml>
+      MJML
+      assert_empty result.errors
+      nodes = Nokogiri::HTML5(result.html).css(".offer div, .offer span")
+      assert_equal 2, nodes.size
+      nodes.each do |node|
+        assert_includes node["style"], "color: #{priority.empty? ? 'blue' : 'red'}"
+        assert_includes node["style"], "text-transform: uppercase"
+      end
+    end
+  end
+
   def test_mj_style_inline_applies_class_rules_to_rendered_markup
     result = compile(<<~MJML)
       <mjml>
