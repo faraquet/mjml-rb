@@ -127,8 +127,9 @@ module MjmlRb
         force_owa_desktop: context[:force_owa_desktop],
         printer_support: context[:printer_support]
       )
+      # Only deduplicate generated styles. Repeated user rules affect the cascade.
       component_styles_tag = build_style_tag(unique_strings(context[:component_head_styles]))
-      user_styles_tag = build_style_tag(unique_strings(context[:user_styles]))
+      user_styles_tag = build_style_tag(context[:user_styles].reject { |css| css.to_s.empty? })
       html_attributes = {
         "lang" => context[:lang],
         "dir" => context[:dir],
@@ -332,7 +333,7 @@ module MjmlRb
     end
 
     def apply_inline_styles(html, context)
-      css_blocks = unique_strings(context[:inline_styles]).reject { |css| css.nil? || css.strip.empty? }
+      css_blocks = context[:inline_styles].reject { |css| css.to_s.strip.empty? }
       return html if css_blocks.empty?
       if context[:sanitize_styles] && css_blocks.any? { |css| context[:template_syntax].any? { |syntax| css.include?(syntax[:prefix] || syntax["prefix"]) } }
         raise ArgumentError, "Template syntax in inline MJML CSS is unsupported; use non-inline mj-style or raw styles"

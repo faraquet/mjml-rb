@@ -56,6 +56,32 @@ class V5SupportTest < Minitest::Test
     end
   end
 
+  def test_repeated_mj_style_blocks_keep_their_order_in_the_head
+    head = <<~MJML
+      <mj-style>.example { color: red; }</mj-style>
+      <mj-style>.example { color: blue; }</mj-style>
+      <mj-style>.example { color: red; }</mj-style>
+    MJML
+    result = compile(document('<mj-text css-class="example">Text</mj-text>', head: head))
+    assert_empty result.errors
+
+    css = Nokogiri::HTML(result.html).css("head style").map(&:text).join("\n")
+    assert_equal %w[red blue red], css.scan(/\.example\s*\{\s*color:\s*(\w+)/).flatten
+  end
+
+  def test_repeated_inline_mj_style_block_wins_over_an_intervening_rule
+    head = <<~MJML
+      <mj-style inline="inline">.example { color: red; }</mj-style>
+      <mj-style inline="inline">.example { color: blue; }</mj-style>
+      <mj-style inline="inline">.example { color: red; }</mj-style>
+    MJML
+    result = compile(document('<mj-text><span class="example">Text</span></mj-text>', head: head))
+    assert_empty result.errors
+
+    span = Nokogiri::HTML(result.html).at_css("span.example")
+    assert_equal "color: red", span["style"]
+  end
+
   def test_css_include_source_order_and_direct_validator_diagnostics
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "red.css"), '.target { color: red !important; }')
