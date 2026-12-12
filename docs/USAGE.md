@@ -1041,6 +1041,11 @@ Inject custom CSS into the `<head>` or apply it inline. Both modes preserve
 the order of `mj-style` blocks, including repeated rules that override
 earlier declarations.
 
+When a component already renders a property in its `style` attribute, that
+value takes precedence over a normal inlined rule. This includes component
+defaults such as the color of `mj-text`. Set the component attribute directly
+or use `!important` on a stylesheet rule that should override a normal value.
+
 ```xml
 <mj-style>
   .custom-class { color: red; }

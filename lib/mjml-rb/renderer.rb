@@ -349,9 +349,11 @@ module MjmlRb
 
         select_nodes(document, selector).each do |node|
           existing = merged_declarations_by_node[node] ||= begin
-            source = node["data-mjml-raw"] == "true" ? :inline : :css
-            parsed = parse_css_declarations(node["style"].to_s, source: source)
-            touched_properties_by_node[node].merge(parsed.keys & HTML_ATTRIBUTE_SYNC_PROPERTIES.to_a) if source == :inline
+            # Generated components and raw HTML both have inline precedence.
+            parsed = parse_css_declarations(node["style"].to_s, source: :inline)
+            if node["data-mjml-raw"] == "true"
+              touched_properties_by_node[node].merge(parsed.keys & HTML_ATTRIBUTE_SYNC_PROPERTIES.to_a)
+            end
             parsed
           end
           merge_inline_declarations!(existing, declarations, touched_properties_by_node[node])
