@@ -410,8 +410,11 @@ module MjmlRb
 
     def dependency_state(paths)
       paths.to_h do |path|
-        stat = File.stat(path) rescue nil
-        [path, stat && [stat.mtime, stat.size, stat.ino]]
+        entry = File.lstat(path)
+        target = entry.symlink? ? File.stat(path) : entry
+        [path, [entry.ino, target.ino, target.mtime, target.size]]
+      rescue SystemCallError
+        [path, nil]
       end
     end
 

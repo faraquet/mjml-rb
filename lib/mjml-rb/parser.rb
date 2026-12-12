@@ -423,12 +423,26 @@ module MjmlRb
       # Resolve every existing ancestor, including symlinks of missing targets.
       ancestor = candidate
       ancestor = File.dirname(ancestor) until File.exist?(ancestor) || File.symlink?(ancestor) || ancestor == File.dirname(ancestor)
+      roots = options[:allowed_roots]
+      # A link may be replaced or temporarily dangling. Keep its own name
+      # even when resolving its target below raises ENOENT.
+      if File.symlink?(ancestor) && allowed_path?(File.realpath(File.dirname(ancestor)), roots)
+        @dependencies << ancestor
+      end
+
       canonical = File.realpath(ancestor)
-      allowed = options[:allowed_roots].any? { |root| canonical == root || canonical.start_with?(File.join(root, "")) }
-      raise IncludeDenied unless allowed
-      File.exist?(candidate) ? File.realpath(candidate) : candidate
+      raise IncludeDenied unless allowed_path?(canonical, roots)
+      return candidate unless ancestor == candidate
+
+      # Also notice a directory link along the requested path being retargeted.
+      @dependencies << candidate if candidate != canonical && !File.symlink?(candidate) && allowed_path?(candidate, roots)
+      canonical
     rescue Errno::ELOOP
       raise IncludeDenied
+    end
+
+    def allowed_path?(path, roots)
+      roots.any? { |root| path == root || path.start_with?(File.join(root, "")) }
     end
 
     def prepare_node(element, keep_comments:)
