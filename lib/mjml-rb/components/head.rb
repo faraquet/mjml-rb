@@ -30,10 +30,10 @@ module MjmlRb
       end
 
       def handle_head(node, context)
-        case node.tag_name
+        case node.name
         when "mj-head"
           node.element_children.each do |child|
-            component = renderer.send(:component_for, child.tag_name)
+            component = renderer.send(:component_for, child.name)
             component.handle_head(child, context) if component&.respond_to?(:handle_head)
           end
         when "mj-title"

@@ -123,25 +123,25 @@ module MjmlRb
         attrs = normalize_table_node_attributes(node)
         attr_html = attrs.map { |key, value| %( #{key}="#{escape_attr(value)}") }.join
 
-        return "<#{node.tag_name}#{attr_html} />" if Parser::HTML_VOID_TAGS.include?(node.tag_name.downcase)
+        return "<#{node.name}#{attr_html} />" if Parser::HTML_VOID_TAGS.include?(node.name.downcase)
 
         inner = node.children.map { |child| serialize_table_node(child) }.join
-        "<#{node.tag_name}#{attr_html}>#{inner}</#{node.tag_name}>"
+        "<#{node.name}#{attr_html}>#{inner}</#{node.name}>"
       end
 
       def normalize_table_node_attributes(node)
         attrs = node_string_attributes(node).dup
-        return attrs unless %w[table tr td th a].include?(node.tag_name)
+        return attrs unless %w[table tr td th a].include?(node.name)
 
         declarations, styles = normalize_styles(attrs["style"].to_s)
-        unless node.tag_name == "tr" || styles.key?("font-family")
+        unless node.name == "tr" || styles.key?("font-family")
           declarations << "font-family: inherit"
         end
 
-        if node.tag_name == "table" && !attrs.key?("width") && !styles.key?("width")
+        if node.name == "table" && !attrs.key?("width") && !styles.key?("width")
           attrs["width"] = "100%"
           declarations << "width: 100%"
-        elsif %w[td th].include?(node.tag_name)
+        elsif %w[td th].include?(node.name)
           attrs["width"] ||= style_to_html_width(styles["width"])
           attrs["align"] ||= styles["text-align"]
           attrs["valign"] ||= styles["vertical-align"]

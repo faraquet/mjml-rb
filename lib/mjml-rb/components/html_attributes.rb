@@ -30,13 +30,13 @@ module MjmlRb
 
       def handle_head(node, context)
         node.element_children.each do |selector|
-          next unless selector.tag_name == "mj-selector"
+          next unless selector.name == "mj-selector"
 
           path = selector["path"].to_s.strip
           next if path.empty?
 
           custom_attrs = selector.element_children.each_with_object({}) do |child, memo|
-            next unless child.tag_name == "mj-html-attribute"
+            next unless child.name == "mj-html-attribute"
 
             name = child["name"].to_s.strip
             next if name.empty?

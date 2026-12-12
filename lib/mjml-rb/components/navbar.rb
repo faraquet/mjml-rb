@@ -162,7 +162,7 @@ module MjmlRb
       def render_navbar_children(node, context)
         with_inherited_mj_class(context, node) do
           node.element_children.map do |child|
-            case child.tag_name
+            case child.name
             when "mj-navbar-link", "mj-raw"
               render_node(child, context, parent: "mj-navbar")
             else

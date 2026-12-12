@@ -516,7 +516,7 @@ module MjmlRb
         context[:gutter], context[:section_direction] = attrs.values_at("gutter", "direction")
         context[:container_width] = "#{box_width}px"
 
-        columns = node.element_children.select { |e| %w[mj-column mj-group].include?(e.tag_name) }
+        columns = node.element_children.select { |e| %w[mj-column mj-group].include?(e.name) }
         return render_children(node, context, parent: "mj-section") if columns.empty?
 
         widths = renderer.send(:compute_column_widths, columns, context)
@@ -541,7 +541,7 @@ module MjmlRb
                        (box_width.to_f * widths[i] / 100.0).round
                      end
 
-            gutter = if context[:gutter] && col.tag_name == "mj-column"
+            gutter = if context[:gutter] && col.name == "mj-column"
                        ColumnGutter.new(width: col_width_attr || "#{widths[i]}%", container_width: box_width,
                                         gutter: context[:gutter], count: columns.size, index: i, direction: context[:section_direction])
                      end
@@ -705,7 +705,7 @@ module MjmlRb
       # npm wrapper renders each child in its own row, unlike section which
       # places all columns in a single row.
       def render_wrapped_children_wrapper(node, context, container_px, gap)
-        children = node.element_children.reject { |e| e.tag_name == "mj-raw" }
+        children = node.element_children.reject { |e| e.name == "mj-raw" }
         return render_children(node, context, parent: "mj-wrapper") if children.empty?
 
         open_table  = %(<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><![endif]-->)

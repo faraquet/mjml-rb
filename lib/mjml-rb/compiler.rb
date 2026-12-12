@@ -27,7 +27,7 @@ module MjmlRb
     # Validation shares parsing and include diagnostics but never invokes a renderer.
     def validate(mjml, options = {})
       merged = effective_options(options)
-      parsed = Parser.new.parse_result(mjml, merged)
+      parsed = Parser.new(decorate_nodes: false).parse_result(mjml, merged)
       validation = Validator.new.validate(parsed, merged)
       Result.new(**validation, dependencies: parsed.dependencies)
     rescue Parser::ParseError => e
@@ -44,7 +44,7 @@ module MjmlRb
     end
 
     def do_compile(mjml, merged)
-      parsed = Parser.new.parse_result(mjml, merged)
+      parsed = Parser.new(decorate_nodes: false).parse_result(mjml, merged)
       validation = Validator.new.validate(parsed, merged)
       return Result.new(**validation, dependencies: parsed.dependencies) if strict_validation_failed?(merged, validation[:errors])
 

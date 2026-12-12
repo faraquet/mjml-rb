@@ -21,7 +21,7 @@ module MjmlRb
 
       def handle_head(attributes_node, context)
         attributes_node.element_children.each do |child|
-          case child.tag_name
+          case child.name
           when "mj-all"
             context[:global_defaults].merge!(node_string_attributes(child))
           when "mj-class"
@@ -32,15 +32,15 @@ module MjmlRb
             context[:classes][name].merge!(node_string_attributes(child).reject { |key, _| key == "name" })
 
             defaults = child.element_children.each_with_object({}) do |class_child, memo|
-              memo[class_child.tag_name] = node_string_attributes(class_child)
+              memo[class_child.name] = node_string_attributes(class_child)
             end
             next if defaults.empty?
 
             context[:classes_default][name] ||= {}
             context[:classes_default][name].merge!(defaults)
           else
-            context[:tag_defaults][child.tag_name] ||= {}
-            context[:tag_defaults][child.tag_name].merge!(node_string_attributes(child))
+            context[:tag_defaults][child.name] ||= {}
+            context[:tag_defaults][child.name].merge!(node_string_attributes(child))
           end
         end
       end

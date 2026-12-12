@@ -42,8 +42,12 @@ module MjmlRb
     # Read after calling #parse to retrieve non-fatal include issues.
     attr_reader :include_errors, :dependencies
 
+    def initialize(decorate_nodes: true)
+      @decorate_nodes = decorate_nodes
+    end
+
     def parse_result(mjml, options = {})
-      worker = self.class.new
+      worker = self.class.new(decorate_nodes: @decorate_nodes)
       ast = worker.parse(mjml, options)
       ParseResult.new(ast: ast, diagnostics: worker.include_errors.freeze, dependencies: worker.dependencies.uniq.freeze)
     end
@@ -61,6 +65,7 @@ module MjmlRb
       xml = sanitize_bare_ampersands(xml)
       xml = replace_html_entities(xml)
       doc = Nokogiri::XML(xml) { |config| config.strict }
+      doc.decorators(Nokogiri::XML::Node) << NodeCompat if @decorate_nodes
       doc.xpath("//mj-include").each(&:remove) if opts[:ignore_includes]
       normalize_root_head_elements(doc)
       prepare_node(doc.root, keep_comments: opts[:keep_comments])
