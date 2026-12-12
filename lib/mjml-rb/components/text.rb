@@ -73,7 +73,7 @@ module MjmlRb
         )
 
         content = raw_inner_for_body(node)
-        inner_div = %(<div style="#{div_style}">#{content}</div>)
+        inner_div = %(<div style="#{escape_attr(div_style)}">#{content}</div>)
 
         body = if height
                  outlook_open = %(<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td height="#{escape_attr(height)}" style="vertical-align:top;height:#{escape_attr(height)};"><![endif]-->)

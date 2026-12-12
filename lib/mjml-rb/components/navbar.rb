@@ -249,7 +249,7 @@ module MjmlRb
         )
 
         checkbox = %(<!--[if !mso]><!--><input type="checkbox" id="#{escape_attr(label_key)}" class="mj-menu-checkbox" style="display:none !important; max-height:0; visibility:hidden;" /><!--<![endif]-->)
-        trigger = %(<div class="mj-menu-trigger" style="#{trigger_style}"><label for="#{escape_attr(label_key)}" class="mj-menu-label" align="#{escape_attr(attrs["ico-align"])}" style="#{label_style}"><span class="mj-menu-icon-open" style="mso-hide:all;">#{attrs["ico-open"]}</span><span class="mj-menu-icon-close" style="display:none;mso-hide:all;">#{attrs["ico-close"]}</span></label></div>)
+        trigger = %(<div class="mj-menu-trigger" style="#{trigger_style}"><label for="#{escape_attr(label_key)}" class="mj-menu-label" align="#{escape_attr(attrs["ico-align"])}" style="#{escape_attr(label_style)}"><span class="mj-menu-icon-open" style="mso-hide:all;">#{attrs["ico-open"]}</span><span class="mj-menu-icon-close" style="display:none;mso-hide:all;">#{attrs["ico-close"]}</span></label></div>)
 
         "#{checkbox}#{trigger}"
       end

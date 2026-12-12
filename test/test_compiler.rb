@@ -17,6 +17,32 @@ class MJMLCompilerTest < Minitest::Test
     </mjml>
   MJML
 
+  def test_quoted_font_families_survive_html_attribute_parsing
+    font = %q{'"Open Sans", Arial'}
+    result = MjmlRb::Compiler.new(validation_level: "strict").compile(<<~MJML)
+      <mjml><mj-body><mj-section><mj-column>
+        <mj-text font-family=#{font} font-size="18px" color="#123456">Message</mj-text>
+        <mj-social><mj-social-element name="facebook" font-family=#{font}>Share</mj-social-element></mj-social>
+        <mj-navbar hamburger="hamburger" ico-font-family=#{font}><mj-navbar-link href="/">Home</mj-navbar-link></mj-navbar>
+        <mj-accordion font-family=#{font}><mj-accordion-element font-family=#{font}>
+          <mj-accordion-title font-family=#{font}>Title</mj-accordion-title>
+          <mj-accordion-text font-family=#{font}>Details</mj-accordion-text>
+        </mj-accordion-element></mj-accordion>
+      </mj-column></mj-section></mj-body></mjml>
+    MJML
+
+    assert_empty result.errors
+    doc = Nokogiri::HTML5(result.html)
+    message = doc.at_xpath("//div[text()='Message']")
+    assert_includes message["style"], "font-size:18px"
+    assert_includes message["style"], "color:#123456"
+    [message, doc.at_xpath("//span[normalize-space()='Share']"), doc.at_css(".mj-menu-label"),
+     doc.at_css(".mj-accordion"), doc.at_css(".mj-accordion-element"),
+     doc.at_xpath("//td[text()='Title']"), doc.at_xpath("//td[text()='Details']")].each do |node|
+      assert_includes node["style"], 'font-family:"Open Sans", Arial'
+    end
+  end
+
   def test_mjml2html_returns_html
     result = MjmlRb.mjml2html(SAMPLE)
     assert_empty(result[:errors])

@@ -340,7 +340,7 @@ module MjmlRb
                                        link_attrs_str = html_attrs({ "href" => final_href, "style" => text_style, "rel" => rel_val, "target" => target_val })
                                        %(<a#{link_attrs_str}>#{inner_text}</a>)
                                      else
-                                       %(<span style="#{text_style}">#{inner_text}</span>)
+                                       %(<span style="#{escape_attr(text_style)}">#{inner_text}</span>)
                                      end
                          %(<td style="#{td_text_style}">#{text_elem}</td>)
                        end
