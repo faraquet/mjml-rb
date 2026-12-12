@@ -399,7 +399,7 @@ class TestPerformanceRegression < Minitest::Test
     </mjml>
   MJML
 
-  def test_complex_template_exact_output
+  def test_complex_template_contains_expected_fragments
     result = compile(COMPLEX_TEMPLATE)
     assert result.success?
 
@@ -415,9 +415,6 @@ class TestPerformanceRegression < Minitest::Test
     assert_includes html, "#007bff"
     assert_includes html, "mj-column-per-60"
     assert_includes html, "mj-column-per-40"
-
-    # Store a checksum of output to detect changes
-    @complex_output = html
   end
 
   def test_complex_template_deterministic

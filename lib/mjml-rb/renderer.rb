@@ -326,16 +326,6 @@ module MjmlRb
       root.at_css("body").to_html
     end
 
-    def html_attributes_fragment_root(content, context)
-      wrapper_attrs = {
-        "data-mjml-body-root" => "true",
-        "lang" => context[:lang],
-        "dir" => context[:dir]
-      }
-      fragment = Nokogiri::HTML::DocumentFragment.parse("<div#{html_attrs(wrapper_attrs)}>#{content}</div>")
-      fragment.at_css("div[data-mjml-body-root='true']")
-    end
-
     def apply_inline_styles(html, context)
       css_blocks = context[:inline_styles].reject { |css| css.to_s.strip.empty? }
       return html if css_blocks.empty?

@@ -183,10 +183,6 @@ module MjmlRb
         %(<tr><td#{html_attrs(outer_td_attrs)}>#{inner}</td></tr>)
       end
 
-      def social_element_children(node)
-        node.element_children.select { |c| c.tag_name == "mj-social-element" }
-      end
-
       # Compute the attributes Social passes down to its children
       def inherited_attrs(social_attrs)
         base = {}
