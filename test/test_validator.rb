@@ -1,4 +1,6 @@
 require "minitest/autorun"
+require "stringio"
+require "tempfile"
 
 require_relative "../lib/mjml-rb"
 
@@ -6,6 +8,22 @@ class ValidatorTest < Minitest::Test
   def validate(mjml)
     result = MjmlRb::Validator.new.validate(mjml, validation_level: "strict")
     result[:errors]
+  end
+
+  def test_rejects_bare_units_negative_padding_and_numeric_keywords
+    assert_invalid_attribute('<mj-text font-size="px"/>')
+    assert_invalid_attribute('<mj-text padding="0 -1px"/>')
+    assert_invalid_attribute('<mj-table width="1auto"/>')
+    assert_invalid_attribute('<mj-text padding="0 0 0 0 0"/>')
+  end
+
+  def test_allows_zero_signed_spacing_and_unitless_line_height
+    assert_empty validate(<<~MJML)
+      <mjml><mj-body><mj-section><mj-column>
+        <mj-text padding="0 .5px 1.25% 10px" line-height="1.2" letter-spacing="-2px">Text</mj-text>
+        <mj-table width="auto"/>
+      </mj-column></mj-section></mj-body></mjml>
+    MJML
   end
 
   def test_accepts_column_border_radius_port_case
@@ -667,5 +685,22 @@ class ValidatorTest < Minitest::Test
     # data-mjml-* attributes exist on the Nokogiri node but are filtered out
     # by node_string_attributes / string_attrs helpers used by components and validator.
     assert text_node.line, "mj-text should have a line number via the line field"
+  end
+  private
+
+  def assert_invalid_attribute(element)
+    source = "<mjml><mj-body><mj-section><mj-column>#{element}</mj-column></mj-section></mj-body></mjml>"
+    assert_match(/invalid value/, validate(source).first.fetch(:message))
+    result = MjmlRb::Compiler.new.compile(source)
+    assert_empty result.errors
+    assert_match(/invalid value/, result.warnings.first.fetch(:message))
+    Tempfile.create(["input", ".mjml"]) do |file|
+      file.write(source)
+      file.close
+      err = StringIO.new
+      cli = MjmlRb::CLI.new(stdout: StringIO.new, stderr: err)
+      assert_equal 1, cli.run(["--validate", file.path])
+      assert_match(/invalid value/, err.string)
+    end
   end
 end

@@ -149,16 +149,12 @@ module MjmlRb
         color?(value)
       when /\Aenum\((.+)\)\z/
         Regexp.last_match(1).split(",").map(&:strip).include?(value)
-      when /\AunitWithNegative\((.+)\)(?:\{(\d+),(\d+)\})?\z/
-        units = Regexp.last_match(1).split(",", -1).map(&:strip)
-        min_count = Regexp.last_match(2)&.to_i || 1
-        max_count = Regexp.last_match(3)&.to_i || 1
-        unit_values?(value, units, min_count: min_count, max_count: max_count)
-      when /\Aunit\((.+)\)(?:\{(\d+),(\d+)\})?\z/
-        units = Regexp.last_match(1).split(",", -1).map(&:strip)
-        min_count = Regexp.last_match(2)&.to_i || 1
-        max_count = Regexp.last_match(3)&.to_i || 1
-        unit_values?(value, units, min_count: min_count, max_count: max_count)
+      when /\Aunit(WithNegative)?\(([^)]+)\)(?:\{(\d+),(\d+)\})?\z/
+        signed, allowed, min, max = Regexp.last_match.captures
+        units = allowed.split(",", -1).map(&:strip)
+        parts = value.strip.split(/\s+/)
+        parts.size.between?((min || 1).to_i, (max || 1).to_i) &&
+          parts.all? { |part| unit_value?(part, units, allow_negative: !signed.nil?) }
       else
         true
       end
@@ -171,23 +167,13 @@ module MjmlRb
         value.match?(/\A[a-z]+\z/i)
     end
 
-    def unit_values?(value, units, min_count:, max_count:)
-      parts = value.to_s.strip.split(/\s+/)
-      return false if parts.empty? || parts.size < min_count || parts.size > max_count
-
-      parts.all? { |part| unit_value?(part, units) }
-    end
-
-    def unit_value?(value, units)
+    def unit_value?(value, units, allow_negative:)
       return true if value.match?(/\A0(?:\.0+)?\z/)
+      return units.include?("auto") if value == "auto"
+      return false if !allow_negative && value.start_with?("-")
 
-      units.any? do |unit|
-        if unit.empty?
-          value.match?(/\A-?\d+(?:\.\d+)?\z/)
-        else
-          value == unit || value.match?(/\A-?\d+(?:\.\d+)?#{Regexp.escape(unit)}\z/)
-        end
-      end
+      match = /\A-?(?:\d+(?:\.\d+)?|\.\d+)([a-z]*|%)\z/.match(value)
+      match && match[1] != "auto" && units.include?(match[1])
     end
 
     def allowed_child?(tag_name, allowed_patterns)
