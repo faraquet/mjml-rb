@@ -85,6 +85,7 @@ class CLITest < Minitest::Test
       exit_code = @cli.run(["-r", path, "-o", output_path])
       assert_equal 0, exit_code
       assert File.exist?(output_path)
+      assert_equal 0o666 & ~File.umask, File.stat(output_path).mode & 0o777
       content = File.read(output_path)
       assert_includes content, "<!doctype html>"
     end
@@ -98,6 +99,67 @@ class CLITest < Minitest::Test
       assert_equal 0, exit_code
       output_file = File.join(output_dir, "test.html")
       assert File.exist?(output_file)
+    end
+  end
+
+  def test_failed_first_compile_does_not_create_an_output_file
+    with_tempfile("<mjml>") do |path, dir|
+      output = File.join(dir, "output.html")
+
+      assert_equal 2, @cli.run([path, "-o", output])
+      assert_includes @stderr.string, "XML parse error"
+      refute File.exist?(output)
+    end
+  end
+
+  def test_strict_validation_failure_preserves_the_last_successful_build
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      output = File.join(dir, "output.html")
+      args = [path, "--config.validationLevel=strict", "-o", output]
+      assert_equal 0, @cli.run(args)
+      previous = File.binread(output)
+      assert_includes previous, "Hello"
+
+      File.write(path, MINIMAL_MJML.sub("<mj-text>", '<mj-text typo="bad">'))
+      assert_equal 2, @cli.run(args)
+      assert_includes @stderr.string, "typo"
+      assert_equal previous, File.binread(output)
+    end
+  end
+
+  def test_failed_batch_still_writes_valid_files_and_files_with_soft_warnings
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      broken = File.join(dir, "broken.mjml")
+      warning = File.join(dir, "warning.mjml")
+      previous = File.join(dir, "broken.html")
+      File.write(broken, "<mjml>")
+      File.write(warning, MINIMAL_MJML.sub("<mj-text>", '<mj-text typo="bad">'))
+      File.write(previous, "last good build")
+
+      assert_equal 2, @cli.run([broken, path, warning, "-o", dir])
+      assert_includes @stderr.string, "XML parse error"
+      assert_includes @stderr.string, "WARNING"
+      assert_equal "last good build", File.read(previous)
+      assert_includes File.read(File.join(dir, "test.html")), "Hello"
+      assert_includes File.read(File.join(dir, "warning.html")), "Hello"
+    end
+  end
+
+  def test_successful_rebuild_replaces_the_file_and_preserves_its_symlink_and_permissions
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      target = File.join(dir, "email.html")
+      output = File.join(dir, "link.html")
+      File.write(target, "old build")
+      File.chmod(0o640, target)
+      File.symlink("email.html", output)
+
+      File.open(target) do |reader|
+        assert_equal 0, @cli.run([path, "-o", output])
+        assert_equal "old build", reader.read
+        assert_includes File.read(output), "Hello"
+      end
+      assert File.symlink?(output)
+      assert_equal 0o640, File.stat(target).mode & 0o777
     end
   end
 

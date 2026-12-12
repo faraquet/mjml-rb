@@ -255,6 +255,16 @@ outputs that would overwrite an input, including enabled partials. A collision
 exits with status 1 and leaves the files unchanged. Watch mode checks all
 destinations at startup and skips conflicting rebuilds until the next edit.
 
+With `--output`, a failed compilation leaves the previous HTML file untouched.
+If the first build fails, the CLI creates no file. In a batch, successful
+inputs still produce HTML, including those with soft validation warnings.
+The CLI exits with status 2 if any compilation fails. In `--watch` mode it
+keeps running and replaces the HTML on the next successful build.
+
+The CLI writes each successful build to a temporary file in the destination
+directory, then renames it into place. This requires write access to the
+directory and lets readers see a complete file throughout the update.
+
 ### Config File (.mjmlconfig)
 
 Place a `.mjmlconfig` file (JSON) in your project root. `.mjmlrc` remains a legacy
