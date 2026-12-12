@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 — 2026-12-12
+
+- Ship only the Ruby runtime files, the `mjml` CLI and both license files.
+- Link to the versioned usage guide and changelog from RubyGems.
+
+See the [release notes](docs/releases/v0.6.3.md).
+
 ## 0.6.2 — 2026-12-12
 
 - Reject CLI output paths that would overwrite an input or share a destination.

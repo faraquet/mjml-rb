@@ -1,6 +1,6 @@
 # Migrating to MJML v5
 
-`mjml-rb` 0.6.2 targets **MJML 5.4.1**. The 0.5.x line retains v4 behavior.
+`mjml-rb` 0.6.3 targets **MJML 5.4.1**. The 0.5.x line retains v4 behavior.
 There is no v4/v5 runtime switch. The library remains synchronous and requires
 no Node.js packages at runtime.
 

@@ -12,9 +12,14 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 3.3"
 
   spec.homepage = "https://github.com/faraquet/mjml-rb"
-  spec.files = Dir.chdir(__dir__) do
-    Dir.glob("{bin,lib}/**/*") + Dir.glob("docs/**/*.md") + ["Gemfile", "LICENSE", "THIRD_PARTY_LICENSES.md", "Rakefile", "mjml-rb.gemspec", "README.md", "CHANGELOG.md"]
-  end
+  spec.metadata["documentation_uri"] = "#{spec.homepage}/blob/v#{spec.version}/docs/USAGE.md"
+  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/v#{spec.version}/CHANGELOG.md"
+
+  spec.files = Dir.glob("lib/**/*.rb", base: __dir__) + %w[
+    bin/mjml
+    LICENSE
+    THIRD_PARTY_LICENSES.md
+  ]
   spec.bindir = "bin"
   spec.executables = ["mjml"]
   spec.require_paths = ["lib"]

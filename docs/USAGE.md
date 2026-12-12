@@ -1,6 +1,6 @@
 # mjml-rb Usage Guide
 
-`mjml-rb` 0.6.2 is a pure-Ruby compiler targeting [MJML 5.4.1](https://mjml.io/).
+`mjml-rb` 0.6.3 is a pure-Ruby compiler targeting [MJML 5.4.1](https://mjml.io/).
 Node.js/npm is only used for development reference checks, never at runtime.
 
 - **Ruby**: >= 3.3 (CI-tested on 3.3, 3.4, and 4.0)
