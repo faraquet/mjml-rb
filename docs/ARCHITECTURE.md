@@ -107,10 +107,13 @@ so downstream stages always operate on a single expanded document tree.
 
 ### Node tree
 
-The parser returns the root `Nokogiri::XML::Node` directly. A small
-`MjmlRb::NodeCompat` module is prepended to `Nokogiri::XML::Node` to add
-convenience methods (`tag_name` as an alias for `name`, and `file` to read
-the `data-mjml-file` annotation).
+The public parser returns a `Nokogiri::XML::Node` tree. Document-local
+`MjmlRb::NodeCompat` methods provide `tag_name`, `file` and source line
+information for parsed MJML. Other Nokogiri documents keep their original
+methods. During compilation the built-in components use native node names,
+and the validator reads include locations only when reporting diagnostics.
+The renderer supplies the same compatibility methods to custom components
+when they are registered.
 
 - Element nodes are `Nokogiri::XML::Element` instances.
 - Text nodes respond to `text?` and store their content in `content`.

@@ -252,7 +252,7 @@ module MjmlRb
       end
 
       def carousel_images(node)
-        node.element_children.select { |child| child.tag_name == "mj-carousel-image" }
+        node.element_children.select { |child| child.name == "mj-carousel-image" }
       end
 
       def carousel_image_component

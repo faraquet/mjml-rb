@@ -203,7 +203,7 @@ module MjmlRb
         inherited = inherited_attrs(social_attrs)
         children_html = with_inherited_mj_class(context, node) do
           node.children.map do |child|
-            next render_node(child, context, parent: "mj-social") unless child.tag_name == "mj-social-element"
+            next render_node(child, context, parent: "mj-social") unless child.name == "mj-social-element"
             child_attrs = ELEMENT_DEFAULT_ATTRIBUTES.merge(inherited).merge(resolved_attributes(child, context))
             el_html = render_social_element(child, child_attrs)
             %(<!--[if mso | IE]><td><![endif]--><table align="#{escape_attr(align)}" border="0" cellpadding="0" cellspacing="0" role="presentation" style="float:none;display:inline-table;"><tbody>#{el_html}</tbody></table><!--[if mso | IE]></td><![endif]-->)
@@ -216,7 +216,7 @@ module MjmlRb
         inherited = inherited_attrs(social_attrs)
         children_html = with_inherited_mj_class(context, node) do
           node.children.map do |child|
-            next render_node(child, context, parent: "mj-social") unless child.tag_name == "mj-social-element"
+            next render_node(child, context, parent: "mj-social") unless child.name == "mj-social-element"
             render_social_element(child, ELEMENT_DEFAULT_ATTRIBUTES.merge(inherited).merge(resolved_attributes(child, context)))
           end.join
         end

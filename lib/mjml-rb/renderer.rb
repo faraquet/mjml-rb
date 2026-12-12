@@ -2,6 +2,7 @@ require "cgi"
 require "css_parser"
 require "nokogiri"
 require "set"
+require_relative "node_compat"
 require_relative "components/accordion"
 require_relative "components/attributes"
 require_relative "components/body"
@@ -64,6 +65,9 @@ module MjmlRb
     HTML
 
     def render(document, options = {})
+      # Built-in components use native Nokogiri accessors. Only custom Ruby
+      # components need the public parser's compatibility methods.
+      NodeCompat.decorate_tree(document) unless MjmlRb.component_registry.custom_components.empty?
       @formatting = options[:minify] || options[:beautify]
       head = find_child(document, "mj-head")
       body = find_child(document, "mj-body")
@@ -107,7 +111,7 @@ module MjmlRb
       return context unless head
 
       head.element_children.each do |node|
-        component = component_for(node.tag_name)
+        component = component_for(node.name)
         component.handle_head(node, context) if component&.respond_to?(:handle_head)
       end
 
@@ -210,10 +214,10 @@ module MjmlRb
       return "<!--#{node.content}-->" if node.comment?
 
       attrs = resolved_attributes(node, context)
-      if (component = component_for(node.tag_name))
-        return component.render(tag_name: node.tag_name, node: node, context: context, attrs: attrs, parent: parent)
+      if (component = component_for(node.name))
+        return component.render(tag_name: node.name, node: node, context: context, attrs: attrs, parent: parent)
       end
-      render_children(node, context, parent: node.tag_name)
+      render_children(node, context, parent: node.name)
     end
 
     def compute_column_widths(columns, context)
@@ -637,7 +641,7 @@ module MjmlRb
     def resolved_attributes(node, context)
       attrs = {}
       attrs.merge!(context[:global_defaults] || {})
-      attrs.merge!(context[:tag_defaults][node.tag_name] || {})
+      attrs.merge!(context[:tag_defaults][node.name] || {})
 
       node_classes = node["mj-class"].to_s.split(/\s+/).reject(&:empty?)
       class_attrs = node_classes.each_with_object({}) do |klass, memo|
@@ -654,7 +658,7 @@ module MjmlRb
 
       inherited_classes = context[:inherited_mj_class].to_s.split(/\s+/).reject(&:empty?)
       inherited_classes.each do |klass|
-        attrs.merge!(((context[:classes_default] || {})[klass] || {})[node.tag_name] || {})
+        attrs.merge!(((context[:classes_default] || {})[klass] || {})[node.name] || {})
       end
 
       attrs.merge!(node_string_attributes(node))
@@ -726,7 +730,7 @@ module MjmlRb
     end
 
     def find_child(node, tag_name)
-      node.element_children.find { |child| child.tag_name == tag_name }
+      node.element_children.find { |child| child.name == tag_name }
     end
 
     def with_inherited_mj_class(context, node)
@@ -740,7 +744,7 @@ module MjmlRb
 
     def root_file_start_raw(document)
       document.element_children.filter_map do |child|
-        next unless child.tag_name == "mj-raw"
+        next unless child.name == "mj-raw"
         next unless child["position"] == "file-start"
 
         protect_raw_html(raw_inner(child))
@@ -748,10 +752,8 @@ module MjmlRb
     end
 
     def collect_tag_names(node, result = Set.new)
-      return result unless node.respond_to?(:tag_name)
-
-      result << node.tag_name
-      node.children.each { |child| collect_tag_names(child, result) if child.respond_to?(:children) }
+      result << node.name
+      node.element_children.each { |child| collect_tag_names(child, result) }
       result
     end
 

@@ -53,7 +53,7 @@ module MjmlRb
       private
 
       def render_group_children(node, context, attrs, group_width)
-        columns = node.element_children.select { |child| child.tag_name == "mj-column" }
+        columns = node.element_children.select { |child| child.name == "mj-column" }
         widths = renderer.send(:compute_column_widths, columns, context)
         group_width_px = parse_pixel_value(group_width)
         group_bg = attrs["background-color"]
@@ -71,7 +71,7 @@ module MjmlRb
 
         body = with_inherited_mj_class(context, node) do
           node.children.map do |child|
-            case child.tag_name
+            case child.name
             when "mj-column"
               width_pct = widths[column_index] || 100.0
               gutter = if context[:gutter]

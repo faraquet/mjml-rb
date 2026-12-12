@@ -170,7 +170,7 @@ module MjmlRb
         )
         inner = with_inherited_mj_class(context, node) do
           node.element_children.map do |child|
-            case child.tag_name
+            case child.name
             when "mj-accordion-element"
               render_accordion_element(child, context, accordion_attrs)
             when "mj-raw"
@@ -196,14 +196,14 @@ module MjmlRb
         )
 
         children = node.element_children
-        has_title = children.any? { |child| child.tag_name == "mj-accordion-title" }
-        has_text = children.any? { |child| child.tag_name == "mj-accordion-text" }
+        has_title = children.any? { |child| child.name == "mj-accordion-title" }
+        has_text = children.any? { |child| child.name == "mj-accordion-text" }
         content = []
         content << render_accordion_title(nil, attrs) unless has_title
 
         with_inherited_mj_class(context, node) do
           children.each do |child|
-            case child.tag_name
+            case child.name
             when "mj-accordion-title"
               child_attrs = attrs.merge(resolved_attributes(child, context))
               content << render_accordion_title(child, child_attrs)

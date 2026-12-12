@@ -9,6 +9,26 @@ class ParserTest < Minitest::Test
 
   # --- Basic parsing ---
 
+  def test_source_metadata_is_local_to_the_mjml_document
+    unrelated = Nokogiri::XML("<root>\n<item data-mjml-line='37'/></root>").at_xpath("//item")
+    document = @parser.parse("<mjml><mj-body data-mjml-line='37' data-mjml-file='part.mjml'/></mjml>")
+    body = document.at_xpath("mj-body")
+    assert_equal "mj-body", body.tag_name
+    assert_equal "part.mjml", body.file
+    assert_equal 37, body.line
+    assert_equal 2, unrelated.line
+    refute_kind_of MjmlRb::NodeCompat, unrelated
+    refute_includes Nokogiri::XML::Node.ancestors, MjmlRb::NodeCompat
+  end
+
+  def test_caller_provided_ast_still_supports_validation_and_rendering
+    root = Nokogiri::XML("<mjml><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>").root
+    child = root.at_xpath("mj-body")
+    assert_empty MjmlRb::Validator.new.validate(root, validation_level: "strict")[:errors]
+    assert_equal "mj-body", child.tag_name
+    assert_includes MjmlRb::Renderer.new.render(root), "Hi"
+  end
+
   def test_parse_minimal_mjml
     ast = @parser.parse("<mjml><mj-body></mj-body></mjml>")
     assert_equal "mjml", ast.tag_name

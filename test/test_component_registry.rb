@@ -111,6 +111,23 @@ class ComponentRegistryTest < Minitest::Test
 
   # ── Integration: compile with custom component ────────────────────────
 
+  def test_custom_component_can_read_mjml_node_metadata_during_compilation
+    klass = build_custom_component("mj-location") do
+      def render(tag_name:, node:, context:, attrs:, parent:)
+        "<div>#{node.parent.tag_name}/#{node.tag_name} on line #{node.line} in #{node.file || 'root'}</div>"
+      end
+    end
+    MjmlRb.register_component(klass, dependencies: {"mj-column" => ["mj-location"]})
+    result = MjmlRb::Compiler.new(validation_level: "strict").compile(<<~MJML)
+      <mjml><mj-body><mj-section><mj-column>
+        <mj-location/>
+      </mj-column></mj-section></mj-body></mjml>
+    MJML
+
+    assert_empty result.errors
+    assert_includes result.html, "mj-column/mj-location on line 2 in root"
+  end
+
   def test_custom_component_renders_in_mjml
     klass = build_custom_component("mj-custom") do
       def render(tag_name:, node:, context:, attrs:, parent:)

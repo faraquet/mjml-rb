@@ -38,18 +38,19 @@ module MjmlRb
       parsed = if mjml_or_ast.is_a?(Parser::ParseResult)
                  mjml_or_ast
                elsif mjml_or_ast.is_a?(Nokogiri::XML::Node)
+                 NodeCompat.decorate_tree(mjml_or_ast)
                  Parser::ParseResult.new(ast: mjml_or_ast, diagnostics: [])
                else
                  @parser.parse_result(mjml_or_ast, options)
                end
       root = parsed.ast
-      unless root&.tag_name == "mjml"
-        return { errors: [error("Root element must be <mjml>", tag_name: root&.tag_name)], warnings: [] }
+      unless root&.name == "mjml"
+        return { errors: [error("Root element must be <mjml>", tag_name: root&.name)], warnings: [] }
       end
 
       issues = parsed.diagnostics.dup
       return classify_issues(issues, options) if options[:validation_level].to_s == "skip"
-      issues << error("Missing <mj-body>", tag_name: "mjml") unless root.element_children.any? { |c| c.tag_name == "mj-body" }
+      issues << error("Missing <mj-body>", tag_name: "mjml") unless root.element_children.any? { |c| c.name == "mj-body" }
       walk(root, issues)
       classify_issues(issues, options)
     rescue Parser::ParseError => e
@@ -77,53 +78,46 @@ module MjmlRb
       validate_supported_attributes(node, errors)
       validate_attribute_types(node, errors)
 
-      return if MjmlRb.component_registry.ending_tags.include?(node.tag_name)
+      return if MjmlRb.component_registry.ending_tags.include?(node.name)
 
       node.element_children.each { |child| walk(child, errors) }
     end
 
     def validate_known_tag(node, errors)
-      return if known_tag?(node.tag_name)
+      return if known_tag?(node.name)
 
-      errors << error(
-        "Element <#{node.tag_name}> doesn't exist or is not registered",
-        tag_name: node.tag_name, line: node.line, file: node.file
-      )
+      errors << node_error(node, "Element <#{node.name}> doesn't exist or is not registered")
     end
 
     def validate_allowed_children(node, errors)
       # Ending-tag components treat content as raw HTML; the XML parser still
       # parses children structurally, so skip child validation for those tags.
-      return if MjmlRb.component_registry.ending_tags.include?(node.tag_name)
+      return if MjmlRb.component_registry.ending_tags.include?(node.name)
 
-      allowed = MjmlRb.component_registry.dependency_rules[node.tag_name]
+      allowed = MjmlRb.component_registry.dependency_rules[node.name]
       return unless allowed
 
       node.element_children.each do |child|
-        next if allowed_child?(child.tag_name, allowed)
+        next if allowed_child?(child.name, allowed)
 
-        errors << error(
-          "Element <#{child.tag_name}> is not allowed inside <#{node.tag_name}>",
-          tag_name: child.tag_name, line: child.line, file: child.file
-        )
+        errors << node_error(child, "Element <#{child.name}> is not allowed inside <#{node.name}>")
       end
     end
 
     def validate_supported_attributes(node, errors)
-      allowed_attributes = allowed_attributes_for(node.tag_name)
-      return if node.tag_name == "mjml" || node.parent&.name == "mj-attributes"
+      allowed_attributes = allowed_attributes_for(node.name)
+      return if node.name == "mjml" || node.parent&.name == "mj-attributes"
 
       string_attrs(node).each_key do |attribute_name|
         next if allowed_attributes.key?(attribute_name)
         next if GLOBAL_ALLOWED_ATTRIBUTES.include?(attribute_name)
 
-        errors << error("Attribute `#{attribute_name}` is not allowed for <#{node.tag_name}>",
-                        tag_name: node.tag_name, line: node.line, file: node.file)
+        errors << node_error(node, "Attribute `#{attribute_name}` is not allowed for <#{node.name}>")
       end
     end
 
     def validate_attribute_types(node, errors)
-      allowed_attributes = allowed_attributes_for(node.tag_name)
+      allowed_attributes = allowed_attributes_for(node.name)
       return if allowed_attributes.empty?
 
       string_attrs(node).each do |attribute_name, attribute_value|
@@ -133,10 +127,7 @@ module MjmlRb
         next unless expected_type
         next if valid_attribute_value?(attribute_value, expected_type)
 
-        errors << error(
-          "Attribute `#{attribute_name}` on <#{node.tag_name}> has invalid value `#{attribute_value}` for type `#{expected_type}`",
-          tag_name: node.tag_name, line: node.line, file: node.file
-        )
+        errors << node_error(node, "Attribute `#{attribute_name}` on <#{node.name}> has invalid value `#{attribute_value}` for type `#{expected_type}`")
       end
     end
 
@@ -218,6 +209,11 @@ module MjmlRb
         result[name] = attr.respond_to?(:value) ? attr.value : attr.to_s
       end
       result
+    end
+
+    def node_error(node, message)
+      line = node["data-mjml-line"]&.to_i || node.line
+      error(message, tag_name: node.name, line: line, file: node["data-mjml-file"])
     end
 
     def error(message, line: nil, tag_name: nil, file: nil)
