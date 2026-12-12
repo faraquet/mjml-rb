@@ -37,6 +37,9 @@ module MjmlRb
         watch_files(input_values, config, options[:output])
         0
       when :stdin
+        if output_mode == :output && (options[:output].empty? || directory?(options[:output]))
+          raise CLIError, "Use a filename for --output with --stdin, or write to --stdout"
+        end
         mjml = $stdin.read
         processed = process_input({ file: nil, mjml: mjml }, input_mode, config)
         emit_results([processed], output_mode, options)

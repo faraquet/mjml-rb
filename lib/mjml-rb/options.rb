@@ -44,6 +44,13 @@ module MjmlRb
         next unless result.key?(name)
         raise ArgumentError, "Unsupported option: #{name}; the Ruby CSS inliner does not implement Juice options" unless result[name].nil? || result[name] == {}
       end
+      %i[file_path actual_path mjml_config_path].each do |name|
+        next unless result.key?(name)
+
+        result[name] = File.path(result[name])
+      rescue TypeError
+        raise ArgumentError, "#{name} must be a path string"
+      end
       if result.key?(:include_path) && !(result[:include_path].is_a?(String) || (result[:include_path].is_a?(Array) && result[:include_path].all? { |p| p.is_a?(String) }))
         raise ArgumentError, "include_path must be a string or an array of strings"
       end
