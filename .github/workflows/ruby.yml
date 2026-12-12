@@ -35,6 +35,22 @@ jobs:
     - name: Run tests
       run: bundle exec rake test
 
+  rails:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/rails.gemfile
+      RAILS_ENV: test
+    steps:
+    - uses: actions/checkout@v4
+    - uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.4'
+        bundler-cache: true
+    - name: Run Rails and Slim integration without ActionView stubs
+      run: |
+        bundle exec ruby -rrails -raction_view -rslim test/test_rails_integration.rb
+        bundle exec ruby test/rails/boot_test.rb
+
   mjml-reference:
     runs-on: ubuntu-latest
     steps:
