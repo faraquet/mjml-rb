@@ -9,6 +9,32 @@ require_relative "../lib/mjml-rb"
 class V5CliConfigTest < Minitest::Test
   SOURCE = '<mjml><mj-body><mj-section><mj-column><mj-text>Hello</mj-text></mj-column></mj-section></mj-body></mjml>'
 
+  def test_watch_tracks_a_replaced_link_and_a_missing_target
+    Dir.mktmpdir do |dir|
+      dir = File.realpath(dir)
+      root, link, first, second, output = %w[root.mjml link.mjml first.mjml second.mjml out.html].map { |name| File.join(dir, name) }
+      File.write(root, SOURCE.sub("<mj-text>Hello</mj-text>", '<mj-include path="link.mjml"/>'))
+      File.write(first, "<mj-text>First version</mj-text>")
+      File.symlink(first, link)
+      pid = Process.spawn({"MJML_RB_NO_WARN" => "1"}, RbConfig.ruby, File.expand_path("../bin/mjml", __dir__),
+                          "-w", root, "-o", output, "--config.allowIncludes", out: File::NULL, err: File::NULL)
+      wait_for(output, "First version")
+
+      File.symlink(second, "#{link}.new")
+      File.rename("#{link}.new", link)
+      wait_until { !File.read(output).include?("First version") }
+      File.write(second, "<mj-text>Second version</mj-text>")
+      wait_for(output, "Second version")
+
+      File.symlink(first, "#{link}.new")
+      File.rename("#{link}.new", link)
+      wait_for(output, "First version")
+    ensure
+      Process.kill("TERM", pid) if pid
+      Process.wait(pid) if pid
+    end
+  end
+
   def test_config_is_opt_in_and_explicit_options_win
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, '.mjmlconfig'), JSON.generate(options: {minify: true, minifyOptions: {minifyCss: false}, keepComments: false}))
