@@ -42,8 +42,6 @@ module MjmlRb
         emit_results([processed], output_mode, options)
       else
         inputs = load_inputs(input_values)
-        raise CLIError, "No input files found" if inputs.empty?
-
         processed = inputs.map { |input| process_input(input, input_mode, config) }
         emit_results(processed, output_mode, options)
       end
@@ -175,8 +173,17 @@ module MjmlRb
     end
 
     def expand_paths(patterns)
-      paths = patterns.flat_map { |pattern| Dir.glob(pattern, File::FNM_EXTGLOB) }
-      paths.uniq.select { |path| File.file?(path) }
+      unmatched = []
+      paths = patterns.flat_map do |pattern|
+        raise CLIError, "Empty input path" if pattern.to_s.empty?
+
+        files = Dir.glob(pattern, File::FNM_EXTGLOB).select { |path| File.file?(path) }
+        unmatched << pattern if files.empty?
+        files
+      end
+      raise CLIError, "No input files found for #{unmatched.uniq.join(', ')}" unless unmatched.empty?
+
+      paths.uniq
     end
 
     def process_input(input, mode, config)
@@ -358,7 +365,6 @@ module MjmlRb
 
     def watch_files(patterns, config, output_path)
       files = expand_paths(Array(patterns))
-      raise CLIError, "No input files found" if files.empty?
 
       state = {}
       dependencies = {}
