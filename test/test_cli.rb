@@ -36,6 +36,32 @@ class CLITest < Minitest::Test
 
   # --- Version ---
 
+  def test_stdin_requires_an_output_filename_before_reading
+    original = $stdin
+    $stdin = StringIO.new(MINIMAL_MJML)
+    Dir.mktmpdir do |dir|
+      assert_equal 1, @cli.run(["-i", "-o", dir])
+      assert_match(/filename.*--stdin/, @stderr.string)
+      assert_equal 0, $stdin.pos
+      assert_empty Dir.children(dir)
+    end
+  ensure
+    $stdin = original
+  end
+
+  def test_typed_path_configuration_returns_a_cli_diagnostic
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      {"filePath" => "file_path", "actualPath" => "actual_path", "mjmlConfigPath" => "mjml_config_path"}.each do |key, name|
+        @stderr.truncate(0)
+        @stderr.rewind
+        assert_equal 1, @cli.run(["-v", path, "--config.#{key}=123"])
+        assert_includes @stderr.string, "#{name} must be a path string"
+        refute_includes @stderr.string, "TypeError"
+      end
+      assert_equal [File.basename(path)], Dir.children(dir)
+    end
+  end
+
   def test_version_flag
     assert_raises(SystemExit) do
       @cli.run(["--version"])
