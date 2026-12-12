@@ -1,6 +1,6 @@
 # mjml-rb Usage Guide
 
-`mjml-rb` 0.6.1 is a pure-Ruby compiler targeting [MJML 5.4.1](https://mjml.io/).
+`mjml-rb` 0.6.2 is a pure-Ruby compiler targeting [MJML 5.4.1](https://mjml.io/).
 Node.js/npm is only used for development reference checks, never at runtime.
 
 - **Ruby**: >= 3.3 (CI-tested on 3.3, 3.4, and 4.0)
@@ -703,7 +703,10 @@ Vertical spacing element.
 
 #### mj-table
 
-HTML table with email-safe defaults. Inner HTML is preserved.
+HTML table with email-safe defaults. Cells support HTML elements and escaped
+text. For example, `<b>Sale</b>` renders in bold, while `&lt;b&gt;Sale&lt;/b&gt;`
+displays the literal text `<b>Sale</b>`. Escape dynamic text once when building
+the MJML input.
 
 ```xml
 <mj-table>

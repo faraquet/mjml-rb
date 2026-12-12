@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.2 — 2026-12-12
+
+- Reject CLI output paths that would overwrite an input or share a destination.
+- Keep the last successful HTML file after a failed build, including in
+  `--watch` mode. Replace successful file outputs atomically.
+- Process `--read` and positional inputs together and report unmatched files
+  and globs before compiling, validating or watching.
+- Preserve escaped text alongside HTML elements in `mj-table` cells.
+- Combine CSS classes from multiple `mj-class` definitions in the listed order.
+- Preserve repeated `mj-style` blocks in the document head and during CSS inlining.
+
+See the [release notes and upgrade guidance](docs/releases/v0.6.2.md).
+
 ## 0.6.1 — 2026-11-05
 
 - Raise the minimum `nokogiri` version from 1.13 to 1.19.5, which fixes
