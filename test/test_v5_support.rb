@@ -13,6 +13,20 @@ class V5SupportTest < Minitest::Test
     MjmlRb::Compiler.new(options).compile(source)
   end
 
+  def test_restore_uses_the_correct_index_for_nested_regions_and_css_tokens
+    parts = 15.times.map { |i| "<span>  #{i}  </span>" }
+    inner = parts.map { |part| "<!-- htmlmin:ignore -->#{part}<!-- htmlmin:ignore -->" }.join
+    raw = "<!--[if mso]>#{inner}<![endif]-->"
+    styles = 15.times.map { |i| ".c#{i} { color: {{ color#{i} }} }" }.join
+    template = document("<mj-raw>#{raw}</mj-raw>", head: "<mj-style>#{styles}</mj-style>")
+    result = compile(template, minify: true, sanitize_styles: true)
+
+    assert_empty result.errors
+    assert_includes result.html, "<!--[if mso]>#{parts.join}<![endif]-->"
+    15.times { |i| assert_includes result.html, ".c#{i}{color:{{ color#{i} }}}" }
+    refute_match(/MJMLRBPRESERVE|mjmlrbvariable|htmlmin:ignore|mjml-rb:raw-/, result.html)
+  end
+
   def test_css_validation_distinguishes_template_terminators_from_nested_block_endings
     [
       "@media screen and (max-width:600px){.note{color:red}}",

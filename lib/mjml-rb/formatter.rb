@@ -40,14 +40,22 @@ module MjmlRb
         output = output.gsub(/(>)([\t\r\n ]*)(?=<)/) do
           @options[:minify] ? ">" : ">\n"
         end
-        protected.each_with_index { |part, index| output = output.gsub("<#{prefix}P#{index}X/>") { part } }
+        restore!(output, /<#{prefix}P(\d+)X\/>/, protected)
       end
-      raw_regions.each_with_index { |part, index| output = output.gsub("#{prefix}R#{index}X") { part } }
-      regions.each_with_index { |part, index| output = output.gsub("#{prefix}#{index}X") { part } }
+      # Protected markup can contain raw markers, which can contain ignore
+      # markers. Restore each kind once, from the outside in.
+      restore!(output, /#{prefix}R(\d+)X/, raw_regions)
+      restore!(output, /#{prefix}(\d+)X/, regions)
       output.gsub(IGNORE, "")
     end
 
     private
+
+    def restore!(text, pattern, values)
+      return if values.empty?
+
+      text.gsub!(pattern) { values.fetch(Regexp.last_match(1).to_i) }
+    end
 
     def process_styles(html)
       pattern = /<(script|textarea|pre)\b[^>]*>.*?<\/\1\s*>|<!--.*?-->|(<style\b[^>]*>)(.*?)(<\/style\s*>)|#{TOKEN}/mi
@@ -120,7 +128,7 @@ module MjmlRb
           index.odd? ? part : part.gsub(/\s+/, ' ').gsub(/\s*([{};,])\s*/, '\1').gsub(/:\s+/, ':')
         end.join.strip
       end
-      variables.each_with_index { |value, index| css = css.gsub("#{token_prefix}#{index}token") { value } }
+      restore!(css, /#{token_prefix}(\d+)token/, variables)
       css
     end
   end
