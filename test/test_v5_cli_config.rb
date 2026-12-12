@@ -9,6 +9,31 @@ require_relative "../lib/mjml-rb"
 class V5CliConfigTest < Minitest::Test
   SOURCE = '<mjml><mj-body><mj-section><mj-column><mj-text>Hello</mj-text></mj-column></mj-section></mj-body></mjml>'
 
+  def test_watch_retries_blocked_roots_when_another_edit_clears_a_conflict
+    Dir.mktmpdir do |dir|
+      a, b, out, log = %w[a.mjml b.mjml out errors.log].map { |name| File.join(dir, name) }
+      Dir.mkdir(out)
+      File.write(a, SOURCE)
+      File.write(b, SOURCE.sub("Hello", "Original"))
+      pid = Process.spawn({"MJML_RB_NO_WARN" => "1"}, RbConfig.ruby, File.expand_path("../bin/mjml", __dir__),
+                          "-w", "#{a},#{b}", "-o", out, "--config.allowIncludes", out: File::NULL, err: log)
+      first, second = %w[a.html b.html].map { |name| File.join(out, name) }
+      wait_for(second, "Original")
+      File.write(a, SOURCE.sub("<mj-text>Hello</mj-text>", '<mj-include path="out/b.html" type="html"/>'))
+      wait_for(log, "would overwrite input")
+      File.write(b, SOURCE.sub("Hello", "Updated"))
+      wait_until { File.read(log).scan("would overwrite input").size >= 2 }
+      assert_includes File.read(second), "Original"
+
+      File.write(a, SOURCE.sub("Hello", "Resolved"))
+      wait_for(first, "Resolved")
+      wait_for(second, "Updated")
+    ensure
+      Process.kill("TERM", pid) if pid
+      Process.wait(pid) if pid
+    end
+  end
+
   def test_watch_tracks_a_replaced_link_and_a_missing_target
     Dir.mktmpdir do |dir|
       dir = File.realpath(dir)

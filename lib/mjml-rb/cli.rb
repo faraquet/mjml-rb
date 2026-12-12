@@ -389,22 +389,33 @@ module MjmlRb
       publish.call(files.map(&compile_file))
       @stdout.puts("Watching #{files.size} file(s)...")
 
+      pending = []
       loop do
-        changed = files.filter_map do |file|
+        sleep 0.5
+        changed = files.select do |file|
           current = dependency_state(dependencies[file])
-          next if current == state[file]
+          next false if current == state[file]
+
           state[file] = current
+          true
+        end
+        next if changed.empty?
+
+        # Retry blocked roots only on an edit. Recompile them so a pending
+        # result cannot overwrite a more recent change to a dependency.
+        batch = (pending | changed).filter_map do |file|
           compile_file.call(file)
         rescue StandardError => e
           @stderr.puts("#{file} - Error while compiling file: #{e.message}")
           nil
         end
         begin
-          publish.call(changed) unless changed.empty?
+          publish.call(batch) unless batch.empty?
+          pending.clear
         rescue CLIError, SystemCallError => e
+          pending = batch.map { |entry| entry[:file] }
           @stderr.puts(e.message)
         end
-        sleep 0.5
       end
     end
 
