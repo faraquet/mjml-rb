@@ -10,6 +10,22 @@ class ValidatorTest < Minitest::Test
     result[:errors]
   end
 
+  def test_rejects_unknown_colors_malformed_functions_and_unsupported_hex_lengths
+    %w[notacolor #12345 #abcd #12345678 rgb(bad) rgba(1,2,3) rgb(1,2,3)tail].each do |color|
+      assert_invalid_attribute(%(<mj-text color="#{color}"/>))
+    end
+  end
+
+  def test_accepts_mjml_color_formats
+    ["blue", "rebeccapurple", "transparent", "inherit", "#abc", "#12AbEF", "rgb(1, 2, 3)", "rgba(12,34,56,0.5)"].each do |color|
+      assert_empty validate(<<~MJML), color
+        <mjml><mj-body><mj-section><mj-column>
+          <mj-text color="#{color}">Text</mj-text>
+        </mj-column></mj-section></mj-body></mjml>
+      MJML
+    end
+  end
+
   def test_rejects_bare_units_negative_padding_and_numeric_keywords
     assert_invalid_attribute('<mj-text font-size="px"/>')
     assert_invalid_attribute('<mj-text padding="0 -1px"/>')

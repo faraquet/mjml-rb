@@ -1,9 +1,33 @@
+require "set"
 require_relative "dependencies"
 require_relative "parser"
 
 module MjmlRb
   class Validator
     GLOBAL_ALLOWED_ATTRIBUTES = %w[css-class mj-class].freeze
+
+    # CSS named colors plus the keywords accepted by MJML 5.4.1.
+    NAMED_COLORS = Set.new(%w[
+      aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue
+      blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk
+      crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki
+      darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen
+      darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue
+      dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite
+      gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo inherit ivory
+      khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+      lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen
+      lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen
+      magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+      mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream
+      mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+      palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum
+      powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown
+      seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen
+      steelblue tan teal thistle tomato transparent turquoise violet wheat white whitesmoke
+      yellow yellowgreen
+    ]).freeze
+    RGB_CHANNELS = /\d{1,3},\s*\d{1,3},\s*\d{1,3}/
 
     def initialize(parser: Parser.new)
       @parser = parser
@@ -161,10 +185,10 @@ module MjmlRb
     end
 
     def color?(value)
-      value.match?(/\A#[0-9a-fA-F]{3,8}\z/) ||
-        value.match?(/\Argb[a]?\([^)]+\)\z/i) ||
-        value.match?(/\Ahsl[a]?\([^)]+\)\z/i) ||
-        value.match?(/\A[a-z]+\z/i)
+      value.match?(/\A#(?:[0-9a-f]{3}){1,2}\z/i) ||
+        value.match?(/\Argb\(#{RGB_CHANNELS}\)\z/i) ||
+        value.match?(/\Argba\(#{RGB_CHANNELS},\s*\d(?:\.\d{1,3})?\)\z/i) ||
+        NAMED_COLORS.include?(value)
     end
 
     def unit_value?(value, units, allow_negative:)
