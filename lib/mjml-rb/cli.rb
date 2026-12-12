@@ -145,11 +145,11 @@ module MjmlRb
 
     def resolve_input(options)
       inputs = {}
-      inputs[:read] = options[:read] unless options[:read].empty?
+      read = options[:read] + options[:positional]
+      inputs[:read] = read unless read.empty?
       inputs[:validate] = options[:validate] unless options[:validate].empty?
       inputs[:watch] = options[:watch] unless options[:watch].empty?
       inputs[:stdin] = true if options[:stdin]
-      inputs[:read] = options[:positional] unless options[:positional].empty?
 
       raise CLIError, "No input argument received" if inputs.empty?
       raise CLIError, "Too many input arguments received" if inputs.keys.size > 1
@@ -196,7 +196,7 @@ module MjmlRb
       end
     end
 
-    def emit_results(processed, output_mode, options)
+    def emit_results(processed, output_mode, options, watched: nil)
       processed.each do |item|
         emit_warnings(item[:compiled], item[:file])
         emit_errors(item[:compiled], item[:file])
@@ -213,7 +213,8 @@ module MjmlRb
       when :stdout
         print_stdout(processed, !options[:no_stdout_file_comment])
       when :output
-        write_outputs(processed, options[:output])
+        sources = watched || processed.to_h { |item| [item[:file], item[:compiled].dependencies] }
+        write_outputs(processed, options[:output], sources)
       else
         raise CLIError, "Command line error: No output option available"
       end
@@ -247,18 +248,65 @@ module MjmlRb
       end
     end
 
-    def write_outputs(processed, output_path)
-      if processed.size > 1 && !directory?(output_path) && output_path != ""
+    def write_outputs(processed, output_path, sources)
+      if sources.size > 1 && !directory?(output_path) && output_path != ""
         raise CLIError, "Multiple input files require an existing output directory or empty output path"
       end
 
+      outputs = sources.keys.to_h { |file| [file, guess_output_name(file, output_path)] }
+      check_output_paths!(outputs, sources.values.flatten)
       processed.each do |entry|
-        output_name = guess_output_name(entry[:file], output_path)
-        dir = File.dirname(output_name)
-        raise CLIError, "Output directory does not exist for path: #{output_name}" unless directory?(dir)
-
-        File.write(output_name, entry[:compiled].html)
+        File.write(outputs.fetch(entry[:file]), entry[:compiled].html)
       end
+    end
+
+    def check_output_paths!(outputs, dependencies)
+      inputs = {}
+      (outputs.keys.compact + dependencies).uniq.each do |path|
+        inputs[file_identity(path)] = path if File.file?(path)
+      end
+
+      destinations = {}
+      outputs.each do |file, output|
+        raise CLIError, "Output directory does not exist for path: #{output}" unless directory?(File.dirname(output))
+        if file.nil? && $stdin.is_a?(IO) && File.identical?($stdin, output)
+          raise CLIError, "Output #{output} would overwrite redirected stdin"
+        end
+
+        identity = file_identity(output)
+        if (source = inputs[identity])
+          raise CLIError, "Output #{output} for #{file || 'stdin'} would overwrite input #{source}"
+        end
+        if (previous = destinations[identity])
+          raise CLIError, "Inputs #{previous} and #{file} share output #{output}"
+        end
+        destinations[identity] = file
+      end
+    rescue SystemCallError => e
+      raise CLIError, "Cannot check output paths: #{e.message}"
+    end
+
+    # File.stat follows symlinks and identifies hard links. For a new file,
+    # resolve the parent directory and any symlinks without creating it.
+    def file_identity(path)
+      stat = File.stat(path)
+      [stat.dev, stat.ino]
+    rescue Errno::ENOENT
+      directory, name = File.split(File.realdirpath(path))
+      name = name.downcase if case_insensitive_directory?(directory)
+      [directory, name]
+    end
+
+    # Check an existing directory name without creating a probe file. The
+    # same OS can mount both case-sensitive and case-insensitive volumes.
+    def case_insensitive_directory?(directory)
+      Pathname.new(directory).ascend do |path|
+        name = path.basename.to_s
+        next if name.swapcase == name
+
+        return File.identical?(path, path.dirname + name.swapcase)
+      end
+      File::FNM_SYSCASE != 0
     end
 
     def guess_output_name(input_file, output_path)
@@ -284,36 +332,44 @@ module MjmlRb
     def watch_files(patterns, config, output_path)
       files = expand_paths(Array(patterns))
       raise CLIError, "No input files found" if files.empty?
-      if files.size > 1 && !directory?(output_path) && output_path != ""
-        raise CLIError, "Need an output directory when watching multiple files"
-      end
 
       state = {}
       dependencies = {}
-      # Compile initially to discover the include graph; each later successful
-      # parse replaces its dependency set, including missing local files.
+      options = {output: output_path.to_s, validate: []}
       compile_file = lambda do |file|
         processed = process_input({file: file, mjml: File.read(file)}, :read, config)
         discovered = [file] + processed[:compiled].dependencies
         discovered.concat(dependencies[file] || []) unless processed[:compiled].success?
         dependencies[file] = discovered.uniq
         state[file] = dependency_state(dependencies[file])
-        emit_results([processed], :output, output: output_path || "", no_stdout_file_comment: true, validate: [])
-        @stdout.puts("#{file} - Successfully compiled") if processed[:compiled].success?
+        processed
       end
-      files.each { |file| compile_file.call(file) }
+
+      # Discover all sources before the first write. Recheck the complete
+      # mapping on rebuilds, even when only one watched root changed.
+      publish = lambda do |batch|
+        emit_results(batch, :output, options, watched: dependencies)
+        batch.each do |entry|
+          @stdout.puts("#{entry[:file]} - Successfully compiled") if entry[:compiled].success?
+        end
+      end
+      publish.call(files.map(&compile_file))
       @stdout.puts("Watching #{files.size} file(s)...")
 
       loop do
-        files.each do |file|
+        changed = files.filter_map do |file|
           current = dependency_state(dependencies[file])
           next if current == state[file]
           state[file] = current
-          begin
-            compile_file.call(file)
-          rescue StandardError => e
-            @stderr.puts("#{file} - Error while compiling file: #{e.message}")
-          end
+          compile_file.call(file)
+        rescue StandardError => e
+          @stderr.puts("#{file} - Error while compiling file: #{e.message}")
+          nil
+        end
+        begin
+          publish.call(changed) unless changed.empty?
+        rescue CLIError, SystemCallError => e
+          @stderr.puts(e.message)
         end
         sleep 0.5
       end
