@@ -176,6 +176,33 @@ class TableTest < Minitest::Test
     assert_includes result.html, expected("nested_links")
   end
 
+  def test_mj_table_preserves_escaped_text_alongside_real_html
+    inline_style = '<mj-style inline="inline">.example { color: red; }</mj-style>'
+    ["", inline_style].each do |style|
+      result = compile(<<~MJML)
+        <mjml>
+          <mj-head>#{style}</mj-head>
+          <mj-body>
+            <mj-section>
+              <mj-column>
+                <mj-table>
+                  <tr><td class="example">Use &lt;b&gt;literal&lt;/b&gt; and <b>real &amp; bold</b><!--note--></td></tr>
+                </mj-table>
+              </mj-column>
+            </mj-section>
+          </mj-body>
+        </mjml>
+      MJML
+
+      assert_empty result.errors
+      cell = Nokogiri::HTML(result.html).at_css("td.example")
+      assert_equal "Use <b>literal</b> and real & bold", cell.text
+      assert_equal ["real & bold"], cell.css("b").map(&:text)
+      assert_equal ["note"], cell.xpath("./comment()").map(&:content)
+      assert_includes cell["style"], "color: red" unless style.empty?
+    end
+  end
+
   def test_mj_table_preserves_significant_spaces_between_inline_html_elements
     result = compile(<<~MJML)
       <mjml>

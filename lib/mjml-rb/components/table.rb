@@ -117,7 +117,7 @@ module MjmlRb
       end
 
       def serialize_table_node(node)
-        return node.content.to_s if node.text?
+        return escape_html(node.content) if node.text?
         return "<!--#{node.content}-->" if node.comment?
 
         attrs = normalize_table_node_attributes(node)
