@@ -111,6 +111,27 @@ class V5CliConfigTest < Minitest::Test
     end
   end
 
+  def test_watch_keeps_last_good_output_and_recovers_after_an_invalid_edit
+    Dir.mktmpdir do |dir|
+      input, output, log = %w[input.mjml output.html errors.log].map { |name| File.join(dir, name) }
+      File.write(input, SOURCE)
+      pid = Process.spawn({"MJML_RB_NO_WARN" => "1"}, RbConfig.ruby, File.expand_path("../bin/mjml", __dir__),
+                          "-w", input, "-o", output, out: File::NULL, err: log)
+      wait_for(output, "Hello")
+      previous = File.binread(output)
+
+      File.write(input, "<mjml>")
+      wait_for(log, "XML parse error")
+      assert_equal previous, File.binread(output)
+
+      File.write(input, SOURCE.sub("Hello", "Recovered"))
+      wait_for(output, "Recovered")
+    ensure
+      Process.kill("TERM", pid) if pid
+      Process.wait(pid) if pid
+    end
+  end
+
   def test_watch_rechecks_outputs_against_other_roots_on_rebuild
     Dir.mktmpdir do |dir|
       first, second, out, log = %w[first.mjml second.mjml out errors.log].map { |name| File.join(dir, name) }

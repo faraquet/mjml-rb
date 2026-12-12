@@ -1,6 +1,7 @@
 require "json"
 require "optparse"
 require "pathname"
+require "tempfile"
 require "time"
 
 require_relative "compiler"
@@ -202,7 +203,7 @@ module MjmlRb
         emit_errors(item[:compiled], item[:file])
       end
 
-      invalid = processed.any? { |item| !item[:compiled].errors.empty? }
+      invalid = processed.any? { |item| !item[:compiled].success? }
       if options[:validate].any? && invalid
         raise CLIError, "Validation failed"
       end
@@ -256,8 +257,34 @@ module MjmlRb
       outputs = sources.keys.to_h { |file| [file, guess_output_name(file, output_path)] }
       check_output_paths!(outputs, sources.values.flatten)
       processed.each do |entry|
-        File.write(outputs.fetch(entry[:file]), entry[:compiled].html)
+        next unless entry[:compiled].success?
+
+        write_output(outputs.fetch(entry[:file]), entry[:compiled].html)
       end
+    end
+
+    def write_output(path, html)
+      if File.exist?(path)
+        stat = File.stat(path)
+        # Devices and pipes must be written directly.
+        return File.write(path, html) unless stat.file?
+        raise CLIError, "Output file is not writable: #{path}" unless File.writable?(path)
+
+        mode = stat.mode & 0o777
+      else
+        mode = 0o666 & ~File.umask
+      end
+
+      # Replace the target atomically without replacing a symlink to it.
+      target = File.realdirpath(path)
+      Tempfile.create(".mjml-", File.dirname(target)) do |file|
+        file.write(html)
+        file.chmod(mode)
+        file.close
+        File.rename(file.path, target)
+      end
+    rescue SystemCallError, IOError => e
+      raise CLIError, "Cannot write output #{path}: #{e.message}"
     end
 
     def check_output_paths!(outputs, dependencies)
