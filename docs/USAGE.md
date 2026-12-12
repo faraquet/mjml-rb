@@ -1060,12 +1060,17 @@ Set default attributes for components globally or by class.
   <mj-attributes>
     <mj-all font-family="Helvetica" />
     <mj-text font-size="16px" color="#333" />
-    <mj-class name="headline" font-size="24px" font-weight="bold" />
+    <mj-class name="headline" font-size="24px" font-weight="bold" css-class="title" />
+    <mj-class name="accent" color="#0066cc" css-class="highlight" />
   </mj-attributes>
 </mj-head>
 ```
 
 Use `mj-class="headline"` on any component to apply class defaults.
+With `mj-class="headline accent"`, the component gets `class="title highlight"`
+in the rendered HTML. For other attributes, the last class that sets the
+attribute wins. An explicit `css-class` on the component replaces the combined
+class list.
 
 #### mj-html-attributes
 
