@@ -162,7 +162,7 @@ module MjmlRb
                           actual_path: resolved_path,
                           file_path: File.dirname(resolved_path)
                         ), included_in + [resolved_path])
-                        body_children, include_head_children = extract_mjml_include_children(expanded)
+                        body_children, include_head_children = extract_mjml_include_children(expanded, resolved_path)
                         head_includes.push(*include_head_children)
                         body_children
                       end
@@ -192,16 +192,20 @@ module MjmlRb
 
     def prepare_mjml_include_document(content)
       stripped = strip_xml_declaration(content)
-      return stripped if stripped.match?(/<mjml(?=[\s>])/i)
+      # Only inspect the XML prologue. A fragment may have multiple siblings.
+      root = stripped.sub(/\A(?:\s|<!--.*?-->|<\?.*?\?>)*/m, "")
+      return stripped if root.match?(/\A<mjml(?=[\s\/>])/i)
 
       "<mjml><mj-body>#{stripped}</mj-body></mjml>"
     end
 
-    def extract_mjml_include_children(xml)
+    def extract_mjml_include_children(xml, path)
       include_doc = parse_xml(sanitize_bare_ampersands(xml))
       normalize_root_head_elements(include_doc)
       mjml_root = include_doc.root
-      return [[], []] unless mjml_root&.name == "mjml"
+      unless mjml_root&.name == "mjml"
+        raise ParseError.new("Expected <mjml> root in #{path}", file: path, dependencies: @dependencies)
+      end
 
       body = mjml_root.at_xpath("mj-body")
       head = mjml_root.at_xpath("mj-head")
