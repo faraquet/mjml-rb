@@ -639,10 +639,13 @@ module MjmlRb
       node_classes = node["mj-class"].to_s.split(/\s+/).reject(&:empty?)
       class_attrs = node_classes.each_with_object({}) do |klass, memo|
         mj_class_attrs = (context[:classes] || {})[klass] || {}
-        if memo["css-class"] && mj_class_attrs["css-class"]
-          memo["css-class"] = "#{memo["css-class"]} #{mj_class_attrs["css-class"]}"
+        memo.merge!(mj_class_attrs) do |key, previous, current|
+          if key == "css-class" && !previous.empty? && !current.empty?
+            "#{previous} #{current}"
+          else
+            current
+          end
         end
-        memo.merge!(mj_class_attrs)
       end
       attrs.merge!(class_attrs)
 
