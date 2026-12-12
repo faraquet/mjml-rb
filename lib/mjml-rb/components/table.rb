@@ -123,7 +123,7 @@ module MjmlRb
         attrs = normalize_table_node_attributes(node)
         attr_html = attrs.map { |key, value| %( #{key}="#{escape_attr(value)}") }.join
 
-        return "<#{node.tag_name}#{attr_html} />" if node.children.empty?
+        return "<#{node.tag_name}#{attr_html} />" if Parser::HTML_VOID_TAGS.include?(node.tag_name.downcase)
 
         inner = node.children.map { |child| serialize_table_node(child) }.join
         "<#{node.tag_name}#{attr_html}>#{inner}</#{node.tag_name}>"

@@ -13,6 +13,24 @@ class TableTest < Minitest::Test
     File.read(File.join(FIXTURES_DIR, "#{name}.html"))
   end
 
+  def test_empty_elements_do_not_capture_the_following_cell_content
+    ["", '<mj-style inline="inline">.price a { color: blue }</mj-style>'].each do |style|
+      result = compile(<<~MJML)
+        <mjml><mj-head>#{style}</mj-head><mj-body><mj-section><mj-column>
+          <mj-table><tr><td class="price"><a href="/offer"></a>Price<b></b>USD<span></span>10<br/><img src="logo.png"/><a href="/info">Info</a></td></tr></mj-table>
+        </mj-column></mj-section></mj-body></mjml>
+      MJML
+
+      assert_empty result.errors
+      cell = Nokogiri::HTML5(result.html).at_css("td.price")
+      assert_equal ["", "Info"], cell.css("a").map(&:text)
+      assert_equal "Price", cell.at_css("a").next_sibling.text
+      assert_equal ["", ""], cell.css("b, span").map(&:text)
+      assert_equal %w[a b span br img a], cell.element_children.map(&:name)
+      refute_match(%r{</(?:br|img)>}, result.html)
+    end
+  end
+
   def test_table_preserves_cellspacing_and_uses_separate_border_collapse
     result = compile(<<~MJML)
       <mjml>
