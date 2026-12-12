@@ -4,6 +4,7 @@ module MjmlRb
   class Formatter
     IGNORE = /<!--\s*htmlmin:ignore\s*-->/
     PROTECTED = /<!--\s*htmlmin:ignore\s*-->.*?<!--\s*htmlmin:ignore\s*-->|<(pre|textarea|script|style)\b[^>]*>.*?<\/\1\s*>|<!--[\s\S]*?-->|<v:[\s\S]*?<\/v:[^>]+>/im
+    CSS_LITERAL = %r{"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/}m
     TOKEN = /<[^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/m
 
     def initialize(options)
@@ -79,18 +80,31 @@ module MjmlRb
         prefix ||= syntax['prefix']
         suffix ||= syntax['suffix']
         raise ArgumentError, "Template delimiters must not be empty" if prefix.empty? || suffix.empty?
-        pattern = /#{Regexp.escape(prefix)}.*?#{Regexp.escape(suffix)}/m
-        if @options[:sanitize_styles]
-          if css.scan(Regexp.new(Regexp.escape(prefix))).size != css.scan(Regexp.new(Regexp.escape(suffix))).size
-            raise ArgumentError, "Unbalanced template delimiters #{prefix.inspect}/#{suffix.inspect} in CSS"
-          end
-          rest = css.gsub(pattern, '')
-          if rest.include?(prefix) || rest.include?(suffix)
-            raise ArgumentError, "Unbalanced template delimiters #{prefix.inspect}/#{suffix.inspect} in CSS"
-          end
-        end
+        next unless css.include?(prefix) || (@options[:sanitize_styles] && css.include?(suffix))
+
+        # Match complete template tokens first, then account for ordinary
+        # nested CSS blocks. Braces in quoted strings and comments are inert.
+        depth = 0
+        variable = /#{Regexp.escape(prefix)}.*?#{Regexp.escape(suffix)}/m
+        pattern = Regexp.union(CSS_LITERAL, /\\./, variable, prefix, suffix, /[{}]/)
         css = css.gsub(pattern) do |token|
           match = Regexp.last_match
+          if token == suffix && suffix == "}}" && depth >= 2
+            depth -= 2
+            next token
+          end
+          if token == prefix || token == suffix
+            raise ArgumentError, "Unbalanced template delimiters #{prefix.inspect}/#{suffix.inspect} in CSS" if @options[:sanitize_styles]
+            next token
+          end
+          unless token.start_with?(prefix) && token.end_with?(suffix)
+            depth += 1 if token == "{"
+            depth -= 1 if token == "}" && depth.positive?
+            next token
+          end
+          if @options[:sanitize_styles] && token[prefix.length...-suffix.length].include?(prefix)
+            raise ArgumentError, "Unbalanced template delimiters #{prefix.inspect}/#{suffix.inspect} in CSS"
+          end
           before, after = css[0...match.begin(0)].rstrip, css[match.end(0)..].lstrip
           kinds << (after.start_with?(':') ? :property : before.end_with?(':') ? :value : :block)
           variables << token
@@ -102,7 +116,7 @@ module MjmlRb
       end
       if @options[:minify] && @options[:minify_options].fetch(:minify_css, true)
         # CSS strings and comments are tokens, not whitespace to collapse.
-        css = css.split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*.*?\*\/)/m).map.with_index do |part, index|
+        css = css.split(/(#{CSS_LITERAL})/).map.with_index do |part, index|
           index.odd? ? part : part.gsub(/\s+/, ' ').gsub(/\s*([{};,])\s*/, '\1').gsub(/:\s+/, ':')
         end.join.strip
       end

@@ -13,6 +13,29 @@ class V5SupportTest < Minitest::Test
     MjmlRb::Compiler.new(options).compile(source)
   end
 
+  def test_css_validation_distinguishes_template_terminators_from_nested_block_endings
+    [
+      "@media screen and (max-width:600px){.note{color:red}}",
+      "@media screen{.note{color:red} }",
+      '@media screen{.note{color:{{ color }};content:"}}"}}',
+      "/* {{ comment */ .note:before { content: ']]' }"
+    ].each do |css|
+      [true, false].each do |minify|
+        result = compile(document("<mj-text>Text</mj-text>", head: "<mj-style>#{css}</mj-style>"),
+                         sanitize_styles: true, minify: minify)
+        assert_empty result.errors, css
+        assert_includes result.html, "{{ color }}" if css.include?("{{ color }}")
+      end
+    end
+  end
+
+  def test_css_validation_reports_unmatched_template_delimiters
+    [".x{color: red }}", ".x{color: {{ missing; }", "]]", "{{ {{ nested }}", "[[ missing"].each do |css|
+      source = document("<mj-text>Text</mj-text>", head: "<mj-style>#{css}</mj-style>")
+      assert_match(/Unbalanced template/, compile(source, sanitize_styles: true).errors.first[:message], css)
+    end
+  end
+
   def test_includes_are_ignored_by_default_even_in_strict_mode
     result = compile(document('<mj-include path="missing.mjml"/>'), validationLevel: "strict")
     assert_empty result.errors
