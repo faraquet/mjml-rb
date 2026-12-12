@@ -181,7 +181,7 @@ module MjmlRb
           end.join
         end
 
-        %(<tr><td style="#{outer_style}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="mj-accordion" style="#{table_style}"><tbody>#{inner}</tbody></table></td></tr>)
+        %(<tr><td style="#{outer_style}"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="mj-accordion" style="#{escape_attr(table_style)}"><tbody>#{inner}</tbody></table></td></tr>)
       end
 
       def render_accordion_element(node, context, parent_attrs)
@@ -218,7 +218,7 @@ module MjmlRb
         content << render_accordion_text(nil, attrs) unless has_text
 
         css_class = attrs["css-class"] ? %( class="#{escape_attr(attrs["css-class"])}") : ""
-        %(<tr#{css_class}><td style="#{td_style}"><label class="mj-accordion-element" style="#{label_style}"><!--[if !mso | IE]><!--><input class="mj-accordion-checkbox" type="checkbox" style="display:none;" /><!--<![endif]--><div>#{content.join("\n")}</div></label></td></tr>)
+        %(<tr#{css_class}><td style="#{escape_attr(td_style)}"><label class="mj-accordion-element" style="#{escape_attr(label_style)}"><!--[if !mso | IE]><!--><input class="mj-accordion-checkbox" type="checkbox" style="display:none;" /><!--<![endif]--><div>#{content.join("\n")}</div></label></td></tr>)
       end
 
       def render_accordion_title(node, attrs)
@@ -251,12 +251,12 @@ module MjmlRb
           "border-bottom" => title_attrs["border"] || DEFAULTS["border"]
         )
         title_content = node ? raw_inner_for_body(node) : ""
-        title_cell = %(<td#{html_attrs("class" => title_attrs["css-class"])} style="#{td_style}">#{title_content}</td>)
+        title_cell = %(<td#{html_attrs("class" => title_attrs["css-class"])} style="#{escape_attr(td_style)}">#{title_content}</td>)
         icon_cell = %(<td class="mj-accordion-ico" style="#{td2_style}"><img src="#{escape_attr(title_attrs["icon-wrapped-url"] || DEFAULTS["icon-wrapped-url"])}" alt="#{escape_attr(title_attrs["icon-wrapped-alt"] || DEFAULTS["icon-wrapped-alt"])}" class="mj-accordion-more" style="#{icon_style}" /><img src="#{escape_attr(title_attrs["icon-unwrapped-url"] || DEFAULTS["icon-unwrapped-url"])}" alt="#{escape_attr(title_attrs["icon-unwrapped-alt"] || DEFAULTS["icon-unwrapped-alt"])}" class="mj-accordion-less" style="#{icon_style}" /></td>)
         icon_cell = "<!--[if !mso | IE]><!-->#{icon_cell}<!--<![endif]-->"
         cells = title_attrs["icon-position"] == "left" ? "#{icon_cell}#{title_cell}" : "#{title_cell}#{icon_cell}"
 
-        %(<div class="mj-accordion-title"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="#{table_style}"><tbody><tr>#{cells}</tr></tbody></table></div>)
+        %(<div class="mj-accordion-title"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="#{escape_attr(table_style)}"><tbody><tr>#{cells}</tr></tbody></table></div>)
       end
 
       def render_accordion_text(node, attrs)
@@ -282,7 +282,7 @@ module MjmlRb
         content = node ? raw_inner_for_body(node) : ""
         css_class = text_attrs["css-class"] ? %( class="#{escape_attr(text_attrs["css-class"])}") : ""
 
-        %(<div class="mj-accordion-content"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="#{table_style}"><tbody><tr><td#{css_class} style="#{td_style}">#{content}</td></tr></tbody></table></div>)
+        %(<div class="mj-accordion-content"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="#{escape_attr(table_style)}"><tbody><tr><td#{css_class} style="#{escape_attr(td_style)}">#{content}</td></tr></tbody></table></div>)
       end
     end
   end
