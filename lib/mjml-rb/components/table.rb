@@ -131,43 +131,63 @@ module MjmlRb
 
       def normalize_table_node_attributes(node)
         attrs = node_string_attributes(node).dup
-        style_map = parse_style_map(attrs["style"])
+        return attrs unless %w[table tr td th a].include?(node.tag_name)
 
-        if %w[table td th a].include?(node.tag_name)
-          style_map["font-family"] ||= "inherit"
+        declarations, styles = normalize_styles(attrs["style"].to_s)
+        unless node.tag_name == "tr" || styles.key?("font-family")
+          declarations << "font-family: inherit"
         end
 
-        if node.tag_name == "table"
-          unless attrs.key?("width") || style_map.key?("width")
-            attrs["width"] = "100%"
-            style_map["width"] = "100%"
-          end
+        if node.tag_name == "table" && !attrs.key?("width") && !styles.key?("width")
+          attrs["width"] = "100%"
+          declarations << "width: 100%"
+        elsif %w[td th].include?(node.tag_name)
+          attrs["width"] ||= style_to_html_width(styles["width"])
+          attrs["align"] ||= styles["text-align"]
+          attrs["valign"] ||= styles["vertical-align"]
         end
 
-        if %w[td th].include?(node.tag_name)
-          attrs["width"] ||= style_to_html_width(style_map["width"])
-          attrs["align"] ||= style_map["text-align"] if style_map["text-align"]
-          attrs["valign"] ||= style_map["vertical-align"] if style_map["vertical-align"]
-        end
-
-        attrs["style"] = serialize_style_map(style_map) unless style_map.empty?
-        attrs.delete("style") if style_map.empty?
+        attrs["style"] = declarations.join("; ") unless declarations.empty?
         attrs.compact
       end
 
-      def parse_style_map(style)
-        return {} if style.nil? || style.strip.empty?
+      # A semicolon inside a string, comment or function belongs to the value.
+      def split_declarations(style)
+        parts = []
+        start = depth = 0
+        style.scan(%r{/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[();]}m) do |token|
+          case token
+          when "(" then depth += 1
+          when ")" then depth -= 1 if depth.positive?
+          when ";"
+            next if depth.positive?
 
-        style.split(";").each_with_object({}) do |declaration, memo|
-          key, value = declaration.split(":", 2).map { |part| part&.strip }
-          next if key.nil? || key.empty? || value.nil? || value.empty?
-
-          memo[key] = value
+            parts << style[start...Regexp.last_match.begin(0)]
+            start = Regexp.last_match.end(0)
+          end
         end
+        parts << style[start..]
+        parts.map(&:strip).reject(&:empty?)
       end
 
-      def serialize_style_map(style_map)
-        style_map.map { |key, value| "#{key}: #{value}" }.join("; ")
+      # Retain fallback declarations in the HTML. Only collapse values for
+      # the legacy layout attributes and the missing-property checks above.
+      def normalize_styles(style)
+        important = {}
+        styles = {}
+        declarations = split_declarations(style).map do |declaration|
+          property, value = declaration.split(":", 2).map(&:strip)
+          next declaration if property.empty? || value.to_s.empty?
+
+          key = property.gsub(%r{/\*.*?\*/}m, "").strip.downcase
+          priority = value.match?(/!\s*important\z/i)
+          if priority || !important[key]
+            styles[key] = value.sub(/\s*!\s*important\z/i, "")
+            important[key] = priority
+          end
+          "#{property}: #{value}"
+        end
+        [declarations, styles]
       end
 
       def style_to_html_width(value)

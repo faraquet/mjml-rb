@@ -13,6 +13,27 @@ class TableTest < Minitest::Test
     File.read(File.join(FIXTURES_DIR, "#{name}.html"))
   end
 
+  def test_table_styles_keep_complete_values_and_priority
+    data = "url(data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==)"
+    result = compile(<<~MJML)
+      <mjml><mj-body><mj-section><mj-column><mj-table>
+        <tr><td id="price" style="background-image:#{data};color:red!important;color:blue;width:60px !important;width:80px;text-align:right">
+          <a href="/" style="font-family:'Open; Sans';color:red">Detail</a>
+          <span style="background-image:url('https://example.org/ad;lang=en.png');color:blue">Offer</span>
+        </td></tr>
+      </mj-table></mj-column></mj-section></mj-body></mjml>
+    MJML
+    assert_empty result.errors
+    cell = Nokogiri::HTML5(result.html).at_css("#price")
+    assert_includes cell["style"], data
+    assert_includes cell["style"], "color: red!important; color: blue"
+    assert_includes cell["style"], "font-family: inherit"
+    assert_equal "60", cell["width"]
+    assert_equal "right", cell["align"]
+    assert_equal "font-family: 'Open; Sans'; color: red", cell.at_css("a")["style"]
+    assert_equal "background-image:url('https://example.org/ad;lang=en.png');color:blue", cell.at_css("span")["style"]
+  end
+
   def test_formatting_preserves_spaces_and_adjacency_inside_table_cells
     source = <<~MJML
       <mjml><mj-head><mj-style inline="inline">.words i { color: red }</mj-style></mj-head>
