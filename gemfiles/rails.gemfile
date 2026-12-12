@@ -1,0 +1,7 @@
+# frozen_string_literal: true
+
+eval_gemfile "../Gemfile"
+
+gem "actionview", "~> 8.1.0"
+gem "railties", "~> 8.1.0"
+gem "slim", "~> 5.2"
