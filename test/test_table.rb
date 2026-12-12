@@ -13,6 +13,27 @@ class TableTest < Minitest::Test
     File.read(File.join(FIXTURES_DIR, "#{name}.html"))
   end
 
+  def test_formatting_preserves_spaces_and_adjacency_inside_table_cells
+    source = <<~MJML
+      <mjml><mj-head><mj-style inline="inline">.words i { color: red }</mj-style></mj-head>
+        <mj-body><mj-section><mj-column>
+          <mj-table><tr>
+            <th class="words"><b>Hello</b> <i>world</i></th>
+            <td class="words"><b>Hello</b><i>world</i></td>
+          </tr></mj-table>
+        </mj-column></mj-section></mj-body>
+      </mjml>
+    MJML
+    [true, false].product([true, false]).each do |beautify, minify|
+      result = MjmlRb::Compiler.new(beautify: beautify, minify: minify).compile(source)
+      assert_empty result.errors
+      cells = Nokogiri::HTML5(result.html).css(".words")
+      assert_equal ["Hello world", "Helloworld"], cells.map(&:text)
+      assert_includes cells.first.at_css("i")["style"], "red"
+      refute_includes result.html, "mjml-rb:raw-"
+    end
+  end
+
   def test_empty_elements_do_not_capture_the_following_cell_content
     ["", '<mj-style inline="inline">.price a { color: blue }</mj-style>'].each do |style|
       result = compile(<<~MJML)

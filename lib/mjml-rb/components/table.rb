@@ -85,7 +85,7 @@ module MjmlRb
           "style"       => table_style
         }
 
-        content = serialize_table_children(node)
+        content = renderer.send(:protect_raw_html, serialize_table_children(node))
         table_html = %(<table#{html_attrs(table_attrs)}>#{content}</table>)
 
         %(<tr><td#{html_attrs(outer_td_attrs)}>#{table_html}</td></tr>)
