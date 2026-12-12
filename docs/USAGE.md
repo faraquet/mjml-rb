@@ -1034,7 +1034,9 @@ Register a Google Font for use in the email.
 
 #### mj-style
 
-Inject custom CSS into the `<head>`.
+Inject custom CSS into the `<head>` or apply it inline. Both modes preserve
+the order of `mj-style` blocks, including repeated rules that override
+earlier declarations.
 
 ```xml
 <mj-style>
