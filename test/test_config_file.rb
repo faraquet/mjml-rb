@@ -58,7 +58,9 @@ class ConfigFileTest < Minitest::Test
 
       write_mjmlrc(dir, {"packages" => ["./my_component.rb"]})
 
-      result = MjmlRb::ConfigFile.load(dir)
+      refute MjmlRb::ConfigFile.load(dir).key?(:packages_loaded)
+      assert_nil MjmlRb.component_registry.component_class_for_tag("mj-custom-from-config")
+      result = MjmlRb::ConfigFile.load(dir, load_packages: true)
       assert_equal ["./my_component.rb"], result[:packages_loaded]
 
       found = MjmlRb.component_registry.component_class_for_tag("mj-custom-from-config")
@@ -90,7 +92,7 @@ class ConfigFileTest < Minitest::Test
     Dir.mktmpdir do |dir|
       write_mjmlrc(dir, {"packages" => []})
 
-      result = MjmlRb::ConfigFile.load(dir)
+      result = MjmlRb::ConfigFile.load(dir, load_packages: true)
       assert_equal [], result[:packages_loaded]
     end
   end

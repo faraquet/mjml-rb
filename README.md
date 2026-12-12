@@ -61,6 +61,14 @@ mjml -i -s < email.mjml                # stdin → stdout
 
 See the [Usage Guide — CLI section](docs/USAGE.md#cli) for all flags and config options.
 
+### Project configuration and custom components
+
+Compilation and validation ignore project files by default. Use
+`use_mjml_config_options: true` for JSON settings. If upgrading from 0.6.3
+with Ruby components in `.mjmlconfig` or `.mjmlrc`, explicitly enable
+`load_mjml_packages: true` only for trusted projects. See the
+[configuration guide](docs/USAGE.md#config-file-mjmlconfig) for CLI flags.
+
 ## Upgrading from mjml-rb 0.5.x (MJML v4)
 
 The 0.6.x line uses v5 defaults. `mj-include` is silently omitted by default.

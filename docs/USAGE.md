@@ -170,7 +170,8 @@ See [the v5 migration guide](MIGRATING_TO_V5.md).
 | `template_syntax` | `{{ }}` and `[[ ]]` pairs | Array of `{prefix:, suffix:}` objects |
 | `allow_mixed_syntax` | `false` | Permit mixed block/property/value CSS template syntax |
 | `mjml_config_path` | working directory | JSON config file or directory |
-| `use_mjml_config_options` | `false` | Apply config options before explicit options |
+| `use_mjml_config_options` | `false` | Apply JSON config options before explicit options |
+| `load_mjml_packages` | `false` | Require trusted Ruby component files listed in the project config |
 | `juice_options`, `juice_preserve_tags` | none | Non-empty values are unsupported and raise |
 
 `minify` wins over `beautify`. Formatting is conservative and preserves raw,
@@ -272,13 +273,27 @@ directory and lets readers see a complete file throughout the update.
 
 ### Config File (.mjmlconfig)
 
-Place a `.mjmlconfig` file (JSON) in your project root. `.mjmlrc` remains a legacy
-alias. Enable config options with `use_mjml_config_options: true` or CLI
-`--config.useMjmlConfigOptions`; explicit options take precedence and
-`minify_options` merges by key. `.mjmlconfig.js` and JavaScript packages are
-unsupported. Ruby package files must end in `.rb`.
+By default, compilation and validation ignore project configuration. Use
+`.mjmlconfig` (JSON) or its legacy alias `.mjmlrc` in the working directory.
+`mjml_config_path` selects the file or directory for either opt-in.
 
-Example:
+- Enable JSON settings with `use_mjml_config_options: true` or
+  `--config.useMjmlConfigOptions`. Explicit options take precedence and
+  `minify_options` merges by key.
+- **Migrating custom components from 0.6.3** — Set `load_mjml_packages: true`
+  or pass `--config.loadMjmlPackages` to require the listed Ruby files.
+  Only enable this for trusted projects. A JSON file cannot enable this
+  flag itself. Direct callers of `ConfigFile.load` use `load_packages: true`.
+
+The flags work independently and can be combined. The CLI reads configuration
+once at startup, including for watch mode. Restart it after changing the
+configuration. JavaScript configs and packages are unsupported.
+
+```sh
+mjml template.mjml --config.useMjmlConfigOptions --config.loadMjmlPackages
+```
+
+The following project file uses both features.
 
 ```json
 {
