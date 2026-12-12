@@ -10,6 +10,28 @@ class ParserIncludesTest < Minitest::Test
 
   # --- Basic include expansion ---
 
+  def test_include_detects_the_first_element_after_comments_and_processing_instructions
+    Dir.mktmpdir do |dir|
+      source = '<mjml><mj-body><mj-section><mj-column><mj-include path="part.mjml"/></mj-column></mj-section></mj-body></mjml>'
+      compiler = MjmlRb::Compiler.new(file_path: dir, ignore_includes: false, validation_level: "strict")
+      prologue = '<?xml version="1.0"?><!-- <mjml> example --><?example value?>'
+      first = "<mj-text>First</mj-text>"
+      second = "<mj-text>Second</mj-text>"
+      [first, first + second, "<mjml><mj-body>#{first}#{second}</mj-body></mjml>"].each do |content|
+        File.write(File.join(dir, "part.mjml"), prologue + content)
+        result = compiler.compile(source)
+        assert_empty result.errors
+        assert_includes result.html, "First"
+        assert_includes result.html, "Second" if content.include?("Second")
+      end
+
+      File.write(File.join(dir, "part.mjml"), "<MJML><mj-body/></MJML>")
+      error = compiler.compile(source).errors.first
+      assert_includes error.fetch(:message), "Expected <mjml>"
+      assert_equal "part.mjml", File.basename(error.fetch(:file))
+    end
+  end
+
   def test_include_expands_mjml_partial
     Dir.mktmpdir do |dir|
       partial = File.join(dir, "partial.mjml")
