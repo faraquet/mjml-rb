@@ -245,6 +245,16 @@ mjml -w email.mjml -o email.html
 initially and polls root files plus enabled recursive include dependencies.
 `--filePath PATH` provides a base directory for stdin includes.
 
+When writing to a directory, the CLI uses each input's basename and replaces
+`.mjml` with `.html`. For example, `en/email.mjml` and `fr/email.mjml` would both
+produce `email.html`. Compile them into separate directories or give them
+distinct filenames.
+
+Before writing any files, the CLI checks for duplicate destinations and
+outputs that would overwrite an input, including enabled partials. A collision
+exits with status 1 and leaves the files unchanged. Watch mode checks all
+destinations at startup and skips conflicting rebuilds until the next edit.
+
 ### Config File (.mjmlconfig)
 
 Place a `.mjmlconfig` file (JSON) in your project root. `.mjmlrc` remains a legacy

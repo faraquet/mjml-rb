@@ -1,6 +1,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require "stringio"
+require "timeout"
 
 require_relative "../lib/mjml-rb"
 
@@ -98,6 +99,144 @@ class CLITest < Minitest::Test
       output_file = File.join(output_dir, "test.html")
       assert File.exist?(output_file)
     end
+  end
+
+  def test_directory_output_cannot_replace_a_source_with_an_html_extension
+    with_tempfile(MINIMAL_MJML, ".html") do |path, dir|
+      assert_equal 1, @cli.run([path, "-o", dir])
+      assert_includes @stderr.string, path
+      assert_equal MINIMAL_MJML, File.read(path)
+    end
+  end
+
+  def test_explicit_output_cannot_alias_the_input
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      symlink = File.join(dir, "linked.html")
+      hardlink = File.join(dir, "hardlinked.html")
+      File.symlink(path, symlink)
+      File.link(path, hardlink)
+
+      [File.join(dir, ".", "test.mjml"), symlink, hardlink].each do |output|
+        assert_output_collision([path, "-o", output], path, output)
+        assert_equal MINIMAL_MJML, File.read(path)
+      end
+    end
+  end
+
+  def test_read_and_watch_reject_duplicate_output_names_before_writing
+    Dir.mktmpdir do |dir|
+      %w[en fr out].each { |name| Dir.mkdir(File.join(dir, name)) }
+      first = File.join(dir, "en/email.mjml")
+      second = File.join(dir, "fr/email.mjml")
+      File.write(first, MINIMAL_MJML)
+      File.write(second, MINIMAL_MJML.sub("Hello", "Bonjour"))
+      out = File.join(dir, "out")
+
+      glob = File.join(dir, "*/email.mjml")
+      [["-r", glob], ["-r", first, second], ["-w", glob]].each do |args|
+        assert_output_collision([*args, "-o", out], first, second, File.join(out, "email.html"))
+        assert_empty Dir.children(out)
+      end
+      assert_equal MINIMAL_MJML, File.read(first)
+      assert_equal MINIMAL_MJML.sub("Hello", "Bonjour"), File.read(second)
+    end
+  end
+
+  def test_watch_checks_the_default_output_in_the_working_directory
+    with_tempfile(MINIMAL_MJML, ".html") do |path, dir|
+      Dir.chdir(dir) { assert_output_collision(["-w", path], path) }
+      assert_equal MINIMAL_MJML, File.read(path)
+    end
+  end
+
+  def test_batch_checks_new_names_using_the_output_filesystems_case_sensitivity
+    Dir.mktmpdir do |dir|
+      %w[en fr out].each { |name| Dir.mkdir(File.join(dir, name)) }
+      first = File.join(dir, "en/Email.mjml")
+      second = File.join(dir, "fr/email.mjml")
+      File.write(first, MINIMAL_MJML)
+      File.write(second, MINIMAL_MJML)
+      out = File.join(dir, "out")
+      args = [first, second, "-o", out]
+
+      if File.identical?(out, File.join(dir, "OUT"))
+        assert_output_collision(args, first, second)
+        assert_empty Dir.children(out)
+      else
+        assert_equal 0, @cli.run(args)
+        assert_equal %w[Email.html email.html], Dir.children(out).sort
+      end
+    end
+  end
+
+  def test_batch_checks_every_source_before_replacing_an_existing_output
+    Dir.mktmpdir do |dir|
+      out = File.join(dir, "out")
+      Dir.mkdir(out)
+      files = %w[first second third].map { |name| File.join(dir, "#{name}.mjml") }
+      files.each { |path| File.write(path, MINIMAL_MJML) }
+      previous = File.join(out, "first.html")
+      File.write(previous, "previous build")
+      File.symlink(files.last, File.join(out, "second.html"))
+
+      assert_equal 1, @cli.run([*files, "-o", out])
+      assert_includes @stderr.string, files[1]
+      assert_includes @stderr.string, files.last
+      assert_equal "previous build", File.read(previous)
+      files.each { |path| assert_equal MINIMAL_MJML, File.read(path) }
+      refute File.exist?(File.join(out, "third.html"))
+    end
+  end
+
+  def test_batch_rejects_distinct_names_linked_to_one_output
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      other = File.join(dir, "other.mjml")
+      File.write(other, MINIMAL_MJML)
+      output = File.join(dir, "test.html")
+      File.write(output, "previous build")
+      File.link(output, File.join(dir, "other.html"))
+
+      assert_equal 1, @cli.run([path, other, "-o", dir])
+      assert_includes @stderr.string, path
+      assert_includes @stderr.string, other
+      assert_equal "previous build", File.read(output)
+    end
+  end
+
+  def test_batch_still_writes_distinct_outputs
+    with_tempfile(MINIMAL_MJML) do |path, dir|
+      other = File.join(dir, "other.mjml")
+      File.write(other, MINIMAL_MJML.sub("Hello", "Bonjour"))
+      File.write(File.join(dir, "test.html"), "previous build")
+
+      assert_equal 0, @cli.run([path, other, "-o", dir])
+      assert_includes File.read(File.join(dir, "test.html")), "Hello"
+      assert_includes File.read(File.join(dir, "other.html")), "Bonjour"
+    end
+  end
+
+  def test_output_cannot_replace_an_enabled_include
+    with_tempfile(INCLUDE_MJML) do |path, dir|
+      partial = File.join(dir, "partial.mjml")
+      File.write(partial, "<mj-text>Included</mj-text>")
+
+      assert_equal 1, @cli.run([path, "--config.allowIncludes", "-o", partial])
+      assert_includes @stderr.string, partial
+      assert_equal "<mj-text>Included</mj-text>", File.read(partial)
+    end
+  end
+
+  def test_output_cannot_replace_a_file_redirected_to_stdin
+    original_stdin = $stdin
+    with_tempfile(MINIMAL_MJML) do |path, _dir|
+      File.open(path) do |input|
+        $stdin = input
+        assert_output_collision(["-i", "-o", path], "stdin", path)
+      end
+      assert_equal MINIMAL_MJML, File.read(path)
+    end
+  ensure
+    $stdin = original_stdin
   end
 
   # --- Includes ---
@@ -310,5 +449,15 @@ class CLITest < Minitest::Test
   def test_replace_extension_adds_html_when_no_extension
     cli = MjmlRb::CLI.new
     assert_equal "test.html", cli.send(:replace_extension, "test")
+  end
+
+  private
+
+  def assert_output_collision(args, *paths)
+    stderr = StringIO.new
+    cli = MjmlRb::CLI.new(stdout: @stdout, stderr: stderr)
+    status = Timeout.timeout(5) { cli.run(args) }
+    assert_equal 1, status
+    paths.each { |path| assert_includes stderr.string, path }
   end
 end

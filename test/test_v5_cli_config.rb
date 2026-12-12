@@ -111,6 +111,30 @@ class V5CliConfigTest < Minitest::Test
     end
   end
 
+  def test_watch_rechecks_outputs_against_other_roots_on_rebuild
+    Dir.mktmpdir do |dir|
+      first, second, out, log = %w[first.mjml second.mjml out errors.log].map { |name| File.join(dir, name) }
+      Dir.mkdir(out)
+      File.write(first, SOURCE)
+      File.write(second, SOURCE.sub("Hello", "Second"))
+      pid = Process.spawn({"MJML_RB_NO_WARN" => "1"}, RbConfig.ruby, File.expand_path("../bin/mjml", __dir__),
+                          "-w", "#{first},#{second}", "-o", out, out: File::NULL, err: log)
+      wait_for(File.join(out, "second.html"), "Second")
+
+      link = File.join(dir, "link")
+      File.symlink(second, link)
+      File.rename(link, File.join(out, "first.html"))
+      File.write(first, SOURCE.sub("Hello", "Updated"))
+
+      wait_for(log, "would overwrite input")
+      assert_includes File.read(log), second
+      assert_equal SOURCE.sub("Hello", "Second"), File.read(second)
+    ensure
+      Process.kill("TERM", pid) if pid
+      Process.wait(pid) if pid
+    end
+  end
+
   private
 
   def wait_until(&block)
